@@ -15,5 +15,6 @@ Local-first, open-source stack, no paid APIs required.
 ## Setup
 
 1. Install Node 22+, pnpm, PostgreSQL 17+
-2. `cp .env.example .env`
-3. `pnpm install`
+2. In the new database, run once: `CREATE EXTENSION IF NOT EXISTS pg_trgm;`
+3. `cp .env.example .env`
+4. `pnpm install`

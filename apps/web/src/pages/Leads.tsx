@@ -8,7 +8,9 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { businessExportUrl, startBulkAnalyse } from '../lib/api'
 import { fmtAgo } from '../lib/format'
 import { SEVERE_SIGNALS, signalLabel } from '../lib/signals'
-import { useBusinesses, usePresets, useTechOptions } from '../lib/queries'
+import { industryLabel } from '../lib/industries'
+import { placeName } from '../lib/places'
+import { useBusinesses, useDiscoveryRun, usePresets, useTechOptions } from '../lib/queries'
 
 const PAGE_SIZE = 25
 const SEVERITIES = ['low', 'medium', 'high', 'critical'] as const
@@ -67,6 +69,8 @@ export function Leads() {
   const techOptions = useTechOptions();
 
   const q = params.get('q') ?? ''
+  const runId = params.get('run') ?? ''
+  const run = useDiscoveryRun(runId)
   const industry = params.get('industry') ?? ''
   const hasWebsite = params.get('web') === '1'
   const hasEmail = params.get('email') === '1'
@@ -109,6 +113,7 @@ export function Leads() {
     })
 
   const filters: BusinessFilters = {
+    ...(runId ? { runId } : {}),
     ...(q ? { q } : {}),
     ...(industry ? { industry } : {}),
     ...(hasWebsite ? { hasWebsite: true } : {}),
@@ -132,10 +137,10 @@ export function Leads() {
   )
   const from = total === 0 ? 0 : page * PAGE_SIZE + 1
   const to = Math.min(total, (page + 1) * PAGE_SIZE)
-  const anyFilter = Boolean(q || industry || hasWebsite || hasEmail || hasPhone || contactable || audited || minSeverity || tech || mobileIssue)
+  const anyFilter = Boolean(runId || q || industry || hasWebsite || hasEmail || hasPhone || contactable || audited || minSeverity || tech || mobileIssue)
 
   const analyse = useMutation({
-    mutationFn: () => startBulkAnalyse(industry || undefined),
+    mutationFn: () => startBulkAnalyse({ ...(industry ? { industry } : {}), ...(runId ? { runId } : {}) }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['businesses'] }),
   })
 
@@ -172,6 +177,19 @@ export function Leads() {
       )}
       {analyse.isError && <p className="mt-2 text-xs text-danger">Couldn’t queue the analysis. Is the API running?</p>}
 
+      {runId && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-l-2 border-line pl-3 text-sm">
+          <span>
+            {run.data
+              ? `Leads from one search: ${presets.data?.find((p) => p.id === run.data.preset)?.label ?? run.data.preset} in ${placeName(run.data)}`
+              : 'Leads from one search'}
+          </span>
+          <button type="button" onClick={() => setParam('run', null)} className="text-muted hover:text-text">
+            Show all leads
+          </button>
+        </div>
+      )}
+
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <div className="relative min-w-52 flex-1 sm:max-w-72">
           <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
@@ -192,7 +210,7 @@ export function Leads() {
           <option value="">All industries</option>
           {industries.map((i) => (
             <option key={i} value={i}>
-              {i}
+              {industryLabel(i)}
             </option>
           ))}
         </select>
@@ -291,7 +309,7 @@ export function Leads() {
             {data && data.data.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted">
-                  {anyFilter ? 'No businesses match these filters.' : 'No businesses yet. Run a discovery search first.'}
+                  {anyFilter ? 'No businesses match these filters.' : <>No businesses yet. <Link to="/discover" className="text-text underline">Start a search</Link></>}
                 </td>
               </tr>
             )}

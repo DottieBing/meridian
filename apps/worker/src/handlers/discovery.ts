@@ -1,6 +1,6 @@
 import type { Db } from '@meridian/db'
 import {
-  DiscoveryError, isPresetId, markCompleted, markFailed, markRunning, runDiscoverySearch,
+  DiscoveryError, isPresetId, markCompleted, markFailed, markRetrying, markRunning, runDiscoverySearch,
 } from '@meridian/discovery'
 import type { Boss } from '@meridian/queue'
 import { QUEUES, discoverySearchPayload } from '@meridian/shared'
@@ -10,7 +10,7 @@ const PERMANENT = new Set(['bad_input', 'area_not_found', 'query_error', 'parse'
 
 export async function registerDiscovery(boss: Boss, db: Db, log: Logger): Promise<void> {
   // One handler loop, batches of 1: Overpass searches run strictly one at a time
-  await boss.work(QUEUES.discoverySearch, async (jobs) => {
+  await boss.work(QUEUES.discoverySearch, { includeMetadata: true }, async (jobs) => {
     const results: unknown[] = []
     for (const job of jobs) {
       const payload = discoverySearchPayload.parse(job.data)
@@ -30,6 +30,7 @@ export async function registerDiscovery(boss: Boss, db: Db, log: Logger): Promis
         const summary = await runDiscoverySearch(
           db,
           {
+            runId,
             workspaceId: payload.workspaceId,
             preset: payload.preset,
             useCache: payload.useCache,
@@ -47,7 +48,9 @@ export async function registerDiscovery(boss: Boss, db: Db, log: Logger): Promis
       } catch (err) {
         const kind = err instanceof DiscoveryError ? err.kind : 'unexpected'
         const message = err instanceof Error ? err.message : String(err)
-        await markFailed(db, runId, `[${kind}] ${message}`)
+        const permanent = err instanceof DiscoveryError && PERMANENT.has(err.kind)
+        const willRetry = !permanent && job.retryCount < job.retryLimit
+        await (willRetry ? markRetrying : markFailed)(db, runId, `[${kind}] ${message}`)
         if (err instanceof DiscoveryError && PERMANENT.has(err.kind)) {
           log.error(`discovery ${job.id} failed permanently [${err.kind}]: ${err.message}`)
           results.push({ ok: false, kind: err.kind, error: err.message })

@@ -1,10 +1,11 @@
-import type { Db } from '@meridian/db'
+import { discoveryRunBusinesses, type Db } from '@meridian/db'
 import { searchOverpass } from './overpass'
 import { persistBusiness } from './persist'
 import { PRESETS, type PresetId } from './presets'
 import type { Log } from './types'
 
 export type DiscoveryRunParams = {
+  runId: string
   workspaceId: string
   preset: PresetId
   countryCode?: string
@@ -67,6 +68,13 @@ export async function runDiscoverySearch(
     try {
       const o = await persistBusiness(db, ctx, b, p.preset)
       s.phonesRejected += o.phonesRejected
+      if (o.businessIds.length > 0) {
+        const isNew = o.kind === 'created' || o.kind === 'ambiguous_created'
+        await db
+          .insert(discoveryRunBusinesses)
+          .values(o.businessIds.map((businessId) => ({ runId: p.runId, businessId, isNew })))
+          .onConflictDoNothing()
+      }
       if (o.kind === 'created') s.created++
       else if (o.kind === 'ambiguous_created') { s.created++; s.ambiguous++ }
       else if (o.kind === 'unchanged') s.unchanged++

@@ -63,6 +63,9 @@ export const investigationRoutes =
         .where(
           and(
             eq(websites.isPrimary, true),
+            f.runId
+              ? sql`exists (select 1 from discovery_run_businesses rb where rb.business_id = ${websites.businessId} and rb.run_id = ${f.runId})`
+              : undefined,
             f.industry ? eq(businesses.industry, f.industry) : undefined,
             f.city ? sql`lower(${businesses.city}) = lower(${f.city})` : undefined,
             sql`not exists (

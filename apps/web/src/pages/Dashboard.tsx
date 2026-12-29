@@ -5,11 +5,11 @@ import { fmtUptime } from '../lib/format'
 import { useHealth, useWorkspaces } from '../lib/queries'
 
 const PHASES = [
-  { n: 1, name: 'Foundation', status: 'In progress' },
-  { n: 2, name: 'Business discovery', status: 'Next' },
-  { n: 3, name: 'Contact intelligence', status: 'Planned' },
-  { n: 4, name: 'Website intelligence', status: 'Planned' },
-  { n: 5, name: 'Business reporting', status: 'Planned' },
+  { n: 1, name: 'Foundation', status: 'Built' },
+  { n: 2, name: 'Business discovery', status: 'In progress' },
+  { n: 3, name: 'Contact intelligence', status: 'Built' },
+  { n: 4, name: 'Website intelligence', status: 'In progress' },
+  { n: 5, name: 'Business reporting', status: 'In progress' },
   { n: 6, name: 'Opportunity intelligence', status: 'Planned' },
   { n: 7, name: 'Pitch intelligence', status: 'Planned' },
   { n: 8, name: 'CRM and outreach tracking', status: 'Planned' },
@@ -78,7 +78,7 @@ export function Dashboard() {
               className={`rounded-md px-2 py-0.5 text-xs ${
                 p.status === 'In progress'
                   ? 'bg-line/15 text-line'
-                  : p.status === 'Next'
+                  : p.status === 'Built'
                     ? 'border border-border text-text'
                     : 'text-muted'
               }`}

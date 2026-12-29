@@ -4,7 +4,7 @@ import {
 } from '@meridian/db'
 import { businessExportQuery, businessListQuery, uuidParam } from '@meridian/shared'
 import type { FastifyPluginAsync } from 'fastify'
-import { completeness, contactability } from '@meridian/website'
+import { catalogueFor, completeness, contactability } from '@meridian/website'
 
 type Filters = ReturnType<typeof businessExportQuery.parse>
 
@@ -78,6 +78,9 @@ const CONTACTABLE = `exists (select 1 from contact_points c where c.business_id 
 
 function buildWhere(f: Filters) {
   return and(
+    f.runId
+      ? sql`exists (select 1 from discovery_run_businesses rb where rb.business_id = "businesses"."id" and rb.run_id = ${f.runId})`
+      : undefined,
     f.q ? ilike(businesses.name, `%${f.q}%`) : undefined,
     f.industry ? eq(businesses.industry, f.industry) : undefined,
     f.niche ? eq(businesses.niche, f.niche) : undefined,
@@ -115,6 +118,9 @@ function cell(v: unknown, phone = false): string {
   if (/^[=+\-@\t\r]/.test(s) && !(phone && /^\+[\d ]+$/.test(s))) s = `'${s}`
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
+
+/** The plain-language wording for a finding code, for the spreadsheet. */
+const plain = (code: string): string => catalogueFor(code)?.observed ?? code
 
 export const businessRoutes =
   (db: Db): FastifyPluginAsync =>
@@ -209,9 +215,9 @@ export const businessRoutes =
           issueWeight: sql<number>`${ISSUE_WEIGHT}`,
           health: sql<number | null>`${HEALTH}`,
           ...SCORE_INPUTS,
-          issues: sql<string[]>`array(select f.title from findings f where f.investigation_id = ${LATEST_AUDIT} and f.severity in ('medium','high','critical') order by case f.severity when 'critical' then 3 when 'high' then 2 else 1 end desc, f.code limit 3)`,
+          issues: sql<string[]>`array(select f.code from findings f where f.investigation_id = ${LATEST_AUDIT} and f.severity in ('medium','high','critical') order by case f.severity when 'critical' then 3 when 'high' then 2 else 1 end desc, f.code limit 3)`,
           platform: sql<string | null>`${PLATFORM}`,
-          mobileIssues: sql<string[]>`array(select f.title from findings f where f.investigation_id = ${LATEST_MOBILE} and f.is_objective and f.severity in ('medium','high','critical') order by case f.severity when 'critical' then 3 when 'high' then 2 else 1 end desc, f.code limit 3)`,
+          mobileIssues: sql<string[]>`array(select f.code from findings f where f.investigation_id = ${LATEST_MOBILE} and f.is_objective and f.severity in ('medium','high','critical') order by case f.severity when 'critical' then 3 when 'high' then 2 else 1 end desc, f.code limit 3)`,
         })
         .from(businesses)
         .where(buildWhere(f))
@@ -223,8 +229,8 @@ export const businessRoutes =
         [
           cell(r.id), cell(r.name), cell(r.industry), cell(r.niche), cell(r.city), cell(r.website), cell(r.platform),
           cell(r.email), cell(r.emailRole), cell(r.phone, true), cell(r.auditOutcome), cell(r.auditOutcome ? r.issueWeight : ''),
-          cell(r.health), cell(r.issues.join(' | ')), cell(r.mobileIssues.join(' | ')),
-          cell(leadScores(r).contactability), cell(leadScores(r).completeness),
+          cell(r.health), cell(leadScores(r).contactability), cell(leadScores(r).completeness),
+          cell(r.issues.map(plain).join(' | ')), cell(r.mobileIssues.map(plain).join(' | ')),
         ].join(','),
       )
       const stamp = new Date().toISOString().slice(0, 10)

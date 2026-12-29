@@ -9,11 +9,17 @@ const AGGREGATORS = [
   'booking.com', 'airbnb.com', 'abnb.me', 'tripadvisor.com', 'expedia.com', 'agoda.com',
   'hotels.com', 'trivago.com', 'vrbo.com', 'google.com', 'goo.gl', 'g.page', 'share.google',
   'yelp.com', 'doctoralia.com', 'bit.ly', 'tinyurl.com', 't.co', 'cyprus.com',
+  'foursquare.com', 'yellowpages.com', 'yell.com', 'zocdoc.com', 'whatclinic.com', 'justdial.com',
+  'opentable.com', 'thefork.com', 'ubereats.com', 'doordash.com', 'grubhub.com', 'zomato.com',
+  'fresha.com', 'treatwell.com', 'booksy.com', 'etsy.com', 'vconnect.com', 'businesslist.com.ng',
 ]
+// The same sites under country addresses: tripadvisor.co.uk, airbnb.com.cy, yelp.de, ...
+const COUNTRY_LISTINGS =
+  /(^|\.)(airbnb|tripadvisor|booking|expedia|yelp|foursquare|opentable|thefork|treatwell|justeat|just-eat|ebay|amazon)\.(com?\.)?[a-z]{2}$/
 const matches = (domain: string, list: string[]) =>
   list.some((s) => domain === s || domain.endsWith(`.${s}`))
 const looksLikeAggregator = (domain: string) =>
-  matches(domain, AGGREGATORS) || /^airbnb\./.test(domain) // airbnb.com.cy, airbnb.co.uk, ...
+  matches(domain, AGGREGATORS) || COUNTRY_LISTINGS.test(domain)
 
 function parseWebsite(raw: string | undefined): DiscoveredBusiness['website'] {
   const first = raw?.split(';')[0]?.trim()

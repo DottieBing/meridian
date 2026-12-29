@@ -59,7 +59,7 @@ function Preview({
           {contactLine.trim() || 'you@example.com'}
         </div>
       </div>
-      <div className={`py-4 text-sm ${MUTED}`}>Website review · Example Hotel · sample header</div>
+      <div className={`py-4 text-sm ${MUTED}`}>Website review · Example Business · sample header</div>
       <div className={`flex items-center gap-1.5 border-t border-[#e3e6dc] pt-2 text-[11px] ${MUTED}`}>
         {header === 'own' && credit ? (
           <>

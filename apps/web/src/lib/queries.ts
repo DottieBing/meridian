@@ -1,10 +1,12 @@
-import type { BusinessFilters, InvestigationDto } from '@meridian/shared/api-types'
+import type { BusinessFilters, DiscoveryRunDto, InvestigationDto } from '@meridian/shared/api-types'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   fetchAudit,
   fetchAuditRuns,
   fetchBusiness,
   fetchBusinesses,
+  fetchDiscoveryRun,
+  fetchDiscoveryRuns,
   fetchHealth,
   fetchPresets,
   fetchScans,
@@ -39,6 +41,28 @@ export function useWorkspaces() {
 
 export function usePresets() {
   return useQuery({ queryKey: ['presets'], queryFn: fetchPresets, staleTime: 5 * 60_000 })
+}
+
+export const isActiveRun = (r: DiscoveryRunDto) => r.status === 'queued' || r.status === 'running'
+
+export function useDiscoveryRuns(limit: number, offset = 0) {
+  return useQuery({
+    queryKey: ['discovery-runs', limit, offset],
+    queryFn: () => fetchDiscoveryRuns(limit, offset),
+    placeholderData: keepPreviousData,
+    // Quick while a search is going, slow otherwise so the analysed counts still move
+    refetchInterval: (query) => (query.state.data?.data.some(isActiveRun) ? 2000 : 15_000),
+    retry: false,
+  })
+}
+
+export function useDiscoveryRun(id: string) {
+  return useQuery({
+    queryKey: ['discovery-run', id],
+    queryFn: () => fetchDiscoveryRun(id),
+    enabled: id.length > 0,
+    retry: false,
+  })
 }
 
 export function useBusinesses(filters: BusinessFilters) {

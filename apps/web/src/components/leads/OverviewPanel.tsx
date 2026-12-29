@@ -1,5 +1,6 @@
 import type { BusinessDetail } from '@meridian/shared/api-types'
 import type { ReactNode } from 'react'
+import { industryLabel } from '../../lib/industries'
 import { fmtDate } from '../../lib/format'
 import { Badge } from '../ui/Badge'
 
@@ -46,7 +47,7 @@ export function OverviewPanel({ biz }: { biz: BusinessDetail }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="BUSINESS">
-          <Row label="Industry">{biz.industry ?? '—'}</Row>
+          <Row label="Industry">{biz.industry ? industryLabel(biz.industry) : '—'}</Row>
           <Row label="Niche">{biz.niche ?? '—'}</Row>
           <Row label="City">{biz.city ?? '—'}</Row>
           <Row label="Country">{biz.countryCode ?? '—'}</Row>

@@ -12,6 +12,7 @@ export const pagingQuery = z.object(paging)
 export const uuidParam = z.object({ id: z.string().uuid() })
 
 export const businessListQuery = z.object({
+  runId: z.string().uuid().optional(),
   q: z.string().trim().min(1).max(100).optional(),
   industry: z.string().max(60).optional(),
   niche: z.string().max(60).optional(),
@@ -41,6 +42,8 @@ export const investigationListQuery = z.object({
 })
 
 export const bulkContactScanRequest = z.object({
+  /** Only leads found by this discovery search. */
+  runId: z.string().uuid().optional(),
   limit: z.number().int().min(1).max(500).default(25),
   industry: z.string().max(60).optional(),
   city: z.string().max(100).optional(),

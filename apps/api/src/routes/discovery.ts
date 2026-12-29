@@ -1,6 +1,6 @@
 import { workspaces, type Db } from '@meridian/db'
 import {
-  PRESETS, attachJob, createRun, getRun, isPresetId, listRuns, markFailed,
+  PRESETS, attachJob, countRuns, createRun, findActiveRun, getRun, isPresetId, listRuns, markFailed,
 } from '@meridian/discovery'
 import type { Boss } from '@meridian/queue'
 import { QUEUES, discoverySearchRequest, pagingQuery, uuidParam } from '@meridian/shared'
@@ -33,13 +33,17 @@ export const discoveryRoutes =
         workspaceId = ws.id
       }
 
-      const runId = await createRun(db, {
+      const request = {
         workspaceId,
         preset: parsed.data.preset,
         countryCode: parsed.data.countryCode,
         city: parsed.data.city,
         useCache: parsed.data.useCache,
-      })
+      }
+      const activeId = await findActiveRun(db, request)
+      if (activeId) return reply.code(409).send({ error: 'This search is already waiting or running', runId: activeId })
+
+      const runId = await createRun(db, request)
       const jobId = await boss.send(QUEUES.discoverySearch, { ...parsed.data, workspaceId, runId })
       if (!jobId) {
         await markFailed(db, runId, 'The queue did not create a job')
@@ -52,7 +56,7 @@ export const discoveryRoutes =
     app.get('/api/v1/discovery/runs', async (req, reply) => {
       const q = pagingQuery.safeParse(req.query)
       if (!q.success) return reply.code(400).send({ error: 'Invalid query', issues: q.error.issues })
-      return { data: await listRuns(db, q.data), page: q.data }
+      return { data: await listRuns(db, q.data), page: { ...q.data, total: await countRuns(db) } }
     })
 
     app.get('/api/v1/discovery/runs/:id', async (req, reply) => {

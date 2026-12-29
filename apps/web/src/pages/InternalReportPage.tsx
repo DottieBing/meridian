@@ -2,6 +2,8 @@ import { useParams } from 'react-router'
 import type { ReportFindingDto, ReportPriority } from '@meridian/shared/api-types'
 import { fmtAgo } from '../lib/format'
 import { useInternalReport } from '../lib/queries'
+import { categoryLabel } from '../lib/signals'
+import { PitchLine } from '../components/leads/PitchLine'
 import { Badge } from '../components/ui/Badge'
 
 const PRIORITY_LABEL: Record<ReportPriority, string> = { now: 'Fix now', soon: 'Fix soon', worth_doing: 'Worth doing' }
@@ -24,6 +26,8 @@ function FindingBlock({ f }: { f: ReportFindingDto }) {
       </div>
       {cat && <p className="mt-1.5 text-sm text-muted">{cat.whyItMatters}</p>}
       {cat && <p className="mt-1 text-sm">→ {cat.recommendation}</p>}
+      {cat?.pitchLine && <PitchLine text={cat.pitchLine} />}
+      {cat && <p className="mt-1.5 text-xs text-muted">Technical: {f.title}{f.detail ? `. ${f.detail}` : ''}</p>}
       {!cat && f.detail && <p className="mt-1.5 text-sm text-muted">{f.detail}</p>}
       <p className="mt-1.5 text-xs text-muted">
         Source: {f.evidence.sourceUrl ?? f.affectedUrl ?? '—'} · method {f.evidence.method} · captured {fmtAgo(f.evidence.capturedAt)}
@@ -99,7 +103,7 @@ export function InternalReportPage() {
           <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
             {Object.entries(scores.categories).map(([cat, c]) => (
               <div key={cat} className="flex justify-between">
-                <span className="text-muted">{cat}</span>
+                <span className="text-muted">{categoryLabel(cat)}</span>
                 <span className="font-mono">{c.score}</span>
               </div>
             ))}

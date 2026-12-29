@@ -12,6 +12,85 @@ import { BROWSER_RULES, runBrowserRules } from './browser/rules'
 import type { BrowserMeasurement } from './browser/measure'
 import { detectPlaceholder } from './placeholder'
 import { CATALOGUE, PRIORITY_ORDER } from './catalogue'
+import { buildBusinessReport, type BusinessReportInput } from './business-report'
+
+test('the business-facing report never leaks internal-only data', () => {
+  const SECRET = 'INTERNAL-SECRET-DO-NOT-LEAK'
+  const base: BusinessReportInput = {
+    business: { name: 'Test Hotel', city: 'Paphos', niche: 'accommodation' },
+    website: { domain: 'test-hotel.example' },
+    isParked: false,
+    parkedDetail: null,
+    scores: {
+      method: 'website-score/2',
+      health: 40,
+      band: 'poor',
+      categories: { security: { score: 50, points: 20, findings: 1, weighted: 24 } },
+      points: [{ code: 'secret.excluded.finding', category: 'security', points: 20 }],
+    },
+    mobileScores: null,
+    includeMobile: true,
+    findings: [
+      {
+        id: '1', code: 'security.https.not_used', title: SECRET, severity: 'high', isObjective: true,
+        affectedUrl: 'http://test-hotel.example/',
+        evidence: { sourceUrl: 'http://test-hotel.example/', kind: 'measurement', storagePath: SECRET },
+      },
+      // a judgement call is left out by default
+      {
+        id: '2', code: 'tech.consent.not_detected', title: SECRET, severity: 'low', isObjective: false,
+        affectedUrl: null, evidence: { sourceUrl: null, kind: 'measurement' },
+      },
+    ],
+    overrides: {},
+    brand: {
+      orgName: 'Acme Audits', contactLine: 'you@acme.example', logoPath: 'WORKSPACE-ID-SECRET.png',
+      brandMode: 'auto', showMeridianCredit: true,
+    },
+  }
+  // A careless caller attaches internal-only data to the input object
+  const input = Object.assign({}, base, {
+    contactability: 92, completeness: 88, internalNotes: SECRET, leadStatus: 'contacted', outreachHistory: [SECRET],
+  }) as BusinessReportInput
+
+  const out = buildBusinessReport(input)
+  const json = JSON.stringify(out)
+
+  assert.ok(!json.includes(SECRET), 'an internal value leaked into the business report')
+  assert.ok(!json.includes('WORKSPACE-ID-SECRET'), 'the internal logo file name must not appear')
+  assert.ok(!json.includes('secret.excluded.finding'), 'scoring details for findings must not appear')
+  assert.equal(out.brand?.hasLogo, true)
+  for (const key of ['contactability', 'completeness', 'internalNotes', 'leadStatus', 'outreachHistory']) {
+    assert.ok(!(key in out), `${key} must never appear on the business report`)
+  }
+  assert.equal(out.findings.length, 1, 'the judgement finding should be excluded by the default rule')
+  assert.equal(out.findings[0]?.code, 'security.https.not_used')
+  assert.equal((out.findings[0] as unknown as Record<string, unknown>)['confidence'], undefined)
+  assert.deepEqual(out.scores?.categories, { security: 50 })
+})
+
+test('a parked-domain report carries no findings or scores', () => {
+  const out = buildBusinessReport({
+    business: { name: 'Parked Hotel', city: null, niche: null },
+    website: { domain: 'parked.example' },
+    isParked: true,
+    parkedDetail: 'The page says the domain is parked or for sale.',
+    scores: null,
+    mobileScores: null,
+    includeMobile: true,
+    findings: [
+      {
+        id: '1', code: 'security.https.not_used', title: 'x', severity: 'high', isObjective: true,
+        affectedUrl: null, evidence: { sourceUrl: null, kind: 'measurement' },
+      },
+    ],
+    overrides: {},
+    brand: null,
+  })
+  assert.equal(out.isParked, true)
+  assert.deepEqual(out.findings, [])
+  assert.equal(out.scores, null)
+})
 
 const GOOD_HEADERS = {
   'strict-transport-security': 'max-age=31536000',
@@ -300,6 +379,39 @@ test('the catalogue never states a specific cost, saving or percentage, and ever
     assert.ok(!NUMBER_CLAIM.test(entry.observed), `${code}: observed states a specific figure`)
     assert.ok(PRIORITY_ORDER.includes(entry.priority), `${code}: invalid priority`)
   }
+})
+
+test('every finding has a plain-language entry, and every entry matches a real finding', () => {
+  const real = new Set([...RULES.map((r) => r.id), ...BROWSER_RULES.map((r) => r.id), 'security.tls.invalid_certificate'])
+  assert.deepEqual([...real].filter((c) => !(c in CATALOGUE)), [], 'findings with no plain-language entry')
+  assert.deepEqual(Object.keys(CATALOGUE).filter((c) => !real.has(c)), [], 'entries that match no finding')
+})
+
+test('the plain-language text has no jargon', () => {
+  const JARGON =
+    /\b(html|css|javascript|jquery|php|h1|meta|canonical|viewport|headers?|schema|robots\.txt|alt (text|attribute)|cdn|gzip|crawlers?|render|scripts?|stylesheet|markup|framework|https?|server|dom|tag|tags)\b/i
+  for (const [code, e] of Object.entries(CATALOGUE)) {
+    for (const [field, text] of Object.entries({ observed: e.observed, whyItMatters: e.whyItMatters, pitchLine: e.pitchLine ?? '' })) {
+      assert.ok(!JARGON.test(text), `${code}: ${field} uses jargon: "${JARGON.exec(text)?.[0]}"`)
+    }
+  }
+})
+
+test('an excluded finding stays out of the shared report after a re-audit, and the email line never appears in it', () => {
+  const report = (id: string) =>
+    buildBusinessReport({
+      business: { name: 'Test Shop', city: null, niche: null }, website: { domain: 'shop.example' }, isParked: false,
+      parkedDetail: null, scores: null, mobileScores: null, includeMobile: false, brand: null,
+      findings: ['security.https.not_used', 'seo.noindex'].map((code) => ({
+        id: `${id}-${code}`, code, title: code, severity: 'high', isObjective: true, affectedUrl: null,
+        evidence: { sourceUrl: null, kind: 'measurement' },
+      })),
+      overrides: { 'seo.noindex': false },
+    })
+  for (const audit of ['first', 'second']) {
+    assert.deepEqual(report(audit).findings.map((f) => f.code), ['security.https.not_used'])
+  }
+  assert.ok(!JSON.stringify(report('first')).includes('pitchLine'))
 })
 
 test('every rule in the engine was exercised by a fixture', () => {

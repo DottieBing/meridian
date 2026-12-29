@@ -5,7 +5,7 @@ import {
 } from '@meridian/db'
 import type { Boss } from '@meridian/queue'
 import { QUEUES, bulkBrowserAuditRequest, uuidParam } from '@meridian/shared'
-import { createBrowserAudit, failBrowserAudit, latestOkAudit, screenshotDir } from '@meridian/website'
+import { catalogueFor, createBrowserAudit, failBrowserAudit, latestOkAudit, screenshotDir } from '@meridian/website'
 import type { FastifyPluginAsync } from 'fastify'
 
 const RANK: Record<string, number> = { critical: 5, high: 4, medium: 3, low: 2, info: 1 }
@@ -140,6 +140,7 @@ export const browserRoutes =
             kind: r.evidenceKind, method: r.evidenceMethod, sourceUrl: r.evidenceSourceUrl,
             excerpt: r.evidenceExcerpt, capturedAt: r.evidenceCapturedAt,
           },
+          catalogue: catalogueFor(r.code),
         }))
         .sort((a, b) => (RANK[b.severity] ?? 0) - (RANK[a.severity] ?? 0) || a.code.localeCompare(b.code))
 

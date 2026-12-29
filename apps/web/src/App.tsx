@@ -6,6 +6,8 @@ import { PageHeader } from './components/ui/PageHeader'
 import { PLANNED_ITEMS } from './config/nav'
 import { BusinessDetailPage } from './pages/BusinessDetailPage'
 import { Dashboard } from './pages/Dashboard'
+import { DiscoverPage } from './pages/DiscoverPage'
+import { DiscoveryHistoryPage } from './pages/DiscoveryHistoryPage'
 import { Leads } from './pages/Leads'
 import { PlannedPage } from './pages/PlannedPage'
 import { ReportSettingsPage } from './pages/ReportSettingsPage'
@@ -27,6 +29,8 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Dashboard />} />
+          <Route path="discover" element={<DiscoverPage />} />
+          <Route path="discovery-history" element={<DiscoveryHistoryPage />} />
           <Route path="leads" element={<Leads />} />
           <Route path="leads/:id" element={<BusinessDetailPage />} />
           <Route path="leads/:id/report" element={<InternalReportPage />} />

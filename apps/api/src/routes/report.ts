@@ -2,11 +2,52 @@ import {
   and, businesses, contactPoints, desc, eq, evidence, findings, investigations, reportSettings,
   websiteTechnologies, websites, workspaces, type Db,
 } from '@meridian/db'
-import { completeness, contactability } from '@meridian/website'
+import { catalogueFor, completeness, contactability } from '@meridian/website'
 import type { FastifyPluginAsync } from 'fastify'
-import { catalogueFor } from '@meridian/website'
 
 const RANK: Record<string, number> = { critical: 5, high: 4, medium: 3, low: 2, info: 1 }
+
+type RawFinding = {
+  id: string
+  code: string
+  category: string
+  severity: string
+  isObjective: boolean
+  title: string
+  detail: string | null
+  affectedUrl: string | null
+  confidence: number
+  evidenceKind: string
+  evidenceMethod: string
+  evidenceSourceUrl: string | null
+  evidenceExcerpt: string | null
+  evidenceCapturedAt: Date
+  evidenceStoragePath: string | null
+}
+
+/** Turns the flat SQL columns into the nested { evidence: {...} } shape the frontend expects, and attaches the catalogue entry. */
+function shapeFinding(f: RawFinding) {
+  return {
+    id: f.id,
+    code: f.code,
+    category: f.category,
+    severity: f.severity,
+    isObjective: f.isObjective,
+    title: f.title,
+    detail: f.detail,
+    affectedUrl: f.affectedUrl,
+    confidence: f.confidence,
+    evidence: {
+      kind: f.evidenceKind,
+      method: f.evidenceMethod,
+      sourceUrl: f.evidenceSourceUrl,
+      excerpt: f.evidenceExcerpt,
+      capturedAt: f.evidenceCapturedAt,
+      storagePath: f.evidenceStoragePath,
+    },
+    catalogue: catalogueFor(f.code),
+  }
+}
 
 export const reportRoutes =
   (db: Db): FastifyPluginAsync =>
@@ -101,8 +142,8 @@ export const reportRoutes =
           website: site ?? null,
           audit: audit ? { id: audit.id, createdAt: audit.createdAt, finishedAt: audit.finishedAt, summary: audit.summary } : null,
           mobile: mobile ? { id: mobile.id, createdAt: mobile.createdAt, finishedAt: mobile.finishedAt, summary: mobile.summary } : null,
-          findings: sortFindings(auditFindings).map(annotate),
-          mobileFindings: sortFindings(mobileFindings).map(annotate),
+          findings: sortFindings(auditFindings).map(shapeFinding),
+          mobileFindings: sortFindings(mobileFindings).map(shapeFinding),
           technologies: techs,
           leadScores: {
             contactability: contactability(contactChannels),

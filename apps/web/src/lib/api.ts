@@ -3,6 +3,7 @@ import type {
   BusinessDetail,
   BusinessFilters,
   BusinessListItem,
+  DiscoveryRunDto,
   HealthResponse,
   InternalReportDto,
   InvestigationDto,
@@ -35,6 +36,7 @@ export async function fetchWorkspaces(): Promise<WorkspaceDto[]> {
 
 function businessQuery(f: BusinessFilters, paging: boolean): URLSearchParams {
   const p = new URLSearchParams()
+  if (f.runId) p.set('runId', f.runId)
   if (f.q) p.set('q', f.q)
   if (f.industry) p.set('industry', f.industry)
   if (f.hasWebsite !== undefined) p.set('hasWebsite', String(f.hasWebsite))
@@ -60,13 +62,41 @@ export function fetchBusinesses(f: BusinessFilters): Promise<Paged<BusinessListI
 export const businessExportUrl = (f: BusinessFilters): string =>
   `/api/v1/businesses/export.csv?${businessQuery(f, false).toString()}`
 
-export async function startBulkAnalyse(industry?: string): Promise<{ queued: number }> {
+export async function startBulkAnalyse(
+  opts: { industry?: string; runId?: string; limit?: number } = {},
+): Promise<{ queued: number }> {
   const res = await getJson<{ data: { queued: number } }>('/api/v1/contact-scans', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ limit: 25, thenAudit: true, ...(industry ? { industry } : {}) }),
+    body: JSON.stringify({ limit: 25, thenAudit: true, ...opts }),
   })
   return res.data
+}
+
+export type DiscoverySearch = { preset: string; countryCode?: string; city?: string }
+
+/** Starts one search. "already" means the same search is waiting or running, which is not an error. */
+export async function startDiscovery(v: DiscoverySearch): Promise<'started' | 'already'> {
+  const res = await fetch('/api/v1/discovery/searches', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(v),
+  })
+  if (res.status === 409) {
+    const body = (await res.json()) as { error?: string; runId?: string }
+    if (body.runId) return 'already'
+    throw new Error(body.error ?? 'The search could not be started')
+  }
+  if (!res.ok) throw new Error(`Request failed: HTTP ${res.status}`)
+  return 'started'
+}
+
+export function fetchDiscoveryRuns(limit: number, offset: number): Promise<Paged<DiscoveryRunDto>> {
+  return getJson<Paged<DiscoveryRunDto>>(`/api/v1/discovery/runs?limit=${limit}&offset=${offset}`)
+}
+
+export async function fetchDiscoveryRun(id: string): Promise<DiscoveryRunDto> {
+  return (await getJson<{ data: DiscoveryRunDto }>(`/api/v1/discovery/runs/${id}`)).data
 }
 
 export async function fetchBusiness(id: string): Promise<BusinessDetail> {

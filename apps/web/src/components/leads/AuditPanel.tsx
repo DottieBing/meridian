@@ -4,7 +4,9 @@ import { Radar } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { fmtAgo } from '../../lib/format'
 import { isActiveScan, useAudit, useAuditRuns, useStartAudit } from '../../lib/queries'
+import { categoryLabel } from '../../lib/signals'
 import { Badge, type Tone } from '../ui/Badge'
+import { PitchLine } from './PitchLine'
 
 const SEVERITY: Record<FindingDto['severity'], { label: string; tone: Tone }> = {
   critical: { label: 'Critical', tone: 'danger' },
@@ -15,17 +17,6 @@ const SEVERITY: Record<FindingDto['severity'], { label: string; tone: Tone }> = 
 }
 
 const SEVERITY_ORDER: FindingDto['severity'][] = ['critical', 'high', 'medium', 'low', 'info']
-
-const CATEGORY: Record<string, string> = {
-  performance: 'Performance',
-  seo: 'SEO',
-  ux: 'Mobile / UX',
-  accessibility: 'Accessibility',
-  technical: 'Technical',
-  security: 'Security',
-  ecommerce: 'E-commerce',
-  content: 'Content',
-}
 
 const OUTCOME_NOTE: Record<string, string> = {
   dead: 'The website could not be found (the domain did not resolve).',
@@ -68,7 +59,7 @@ function ScoresPanel({ scores }: { scores: AuditScores }) {
       <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-3">
         {Object.entries(scores.categories).map(([cat, c]) => (
           <div key={cat} className="flex items-baseline justify-between gap-2">
-            <span className="text-muted">{CATEGORY[cat] ?? cat}</span>
+            <span className="text-muted">{categoryLabel(cat)}</span>
             <span className="font-mono" title={`${c.findings} finding(s), ${c.points} points deducted`}>
               {c.score}
               <span className="ml-2 text-xs text-muted">−{c.weighted}</span>
@@ -89,42 +80,62 @@ function ScoresPanel({ scores }: { scores: AuditScores }) {
 
 export function FindingRow({ f, points }: { f: FindingDto; points: number | null }) {
   const sev = SEVERITY[f.severity]
+  const plain = f.catalogue
   return (
-    <div className="border-b border-border px-4 py-3 last:border-b-0">
+    <div className="border-b border-border px-4 py-4 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={sev.tone}>{sev.label}</Badge>
-        <span className="text-sm font-medium">{f.title}</span>
+        <span className="text-sm font-medium">{plain?.observed ?? f.title}</span>
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-        <Badge>{CATEGORY[f.category] ?? f.category}</Badge>
-        <Badge
-          title={
-            f.isObjective
-              ? 'A fact observed directly in the page code, headers or files.'
-              : 'A judgement call, not a proven fault.'
-          }
-        >
-          {f.isObjective ? 'Observed' : 'Judgement'}
-          {points ? <Badge title="Points deducted from this category's score">−{points}</Badge> : null}
-        </Badge>
-      </div>
-      {f.detail && <p className="mt-2 text-sm text-muted">{f.detail}</p>}
-      <div className="mt-2 text-xs text-muted">
-        {f.affectedUrl && (
-          <>
-            <a href={f.affectedUrl} target="_blank" rel="noreferrer noopener" className="hover:text-text">
-              {shortUrl(f.affectedUrl)}
-            </a>
-            {' · '}
-          </>
-        )}
-        evidence: {f.evidence.method.replace('website-audit:', '')}
-        {f.evidence.excerpt && (
-          <code className="mt-1 block max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-md bg-bg px-2 py-1 font-mono text-[11px]">
-            {f.evidence.excerpt}
-          </code>
-        )}
-      </div>
+
+      {plain ? (
+        <>
+          <p className="mt-2 text-sm text-muted">{plain.whyItMatters}</p>
+          <p className="mt-1.5 text-sm">
+            <span className="font-medium">What to do:</span> {plain.recommendation}
+          </p>
+          {plain.pitchLine && <PitchLine text={plain.pitchLine} />}
+        </>
+      ) : (
+        f.detail && <p className="mt-2 text-sm text-muted">{f.detail}</p>
+      )}
+
+      <details className="mt-2.5 text-xs text-muted">
+        <summary className="cursor-pointer select-none hover:text-text">Technical details and proof</summary>
+        <div className="mt-2 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge>{categoryLabel(f.category)}</Badge>
+            <Badge
+              title={
+                f.isObjective
+                  ? 'A fact observed directly in the page code, headers or files.'
+                  : 'A judgement call, not a proven fault.'
+              }
+            >
+              {f.isObjective ? 'Observed' : 'Judgement'}
+            </Badge>
+            {points ? <Badge title="Points deducted from this category's score">−{points}</Badge> : null}
+          </div>
+          {plain && <p className="text-text">{f.title}</p>}
+          {plain && f.detail && <p>{f.detail}</p>}
+          <p>
+            {f.affectedUrl && (
+              <>
+                <a href={f.affectedUrl} target="_blank" rel="noreferrer noopener" className="hover:text-text">
+                  {shortUrl(f.affectedUrl)}
+                </a>
+                {' · '}
+              </>
+            )}
+            evidence: {f.evidence.method.replace('website-audit:', '')}
+          </p>
+          {f.evidence.excerpt && (
+            <code className="block max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-md bg-bg px-2 py-1 font-mono text-[11px]">
+              {f.evidence.excerpt}
+            </code>
+          )}
+        </div>
+      </details>
     </div>
   )
 }
@@ -284,7 +295,7 @@ export function AuditPanel({
             </div>
           </div>
 
-          {summary.scores && <ScoresPanel scores={summary.scores} />}v
+          {summary.scores && <ScoresPanel scores={summary.scores} />}
 
           {data.findings.length > 0 && (
             <div className="rounded-xl border border-border bg-surface">

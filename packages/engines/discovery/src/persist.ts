@@ -22,6 +22,8 @@ export type Outcome = {
   kind: 'created' | 'merged' | 'unchanged' | 'ambiguous_created'
   rule?: MatchRule
   phonesRejected: number
+  /** The lead(s) this record belongs to. */
+  businessIds: string[]
 }
 
 const LEGAL = /\b(ltd|limited|llc|inc|plc|co|company)\b/g
@@ -230,7 +232,7 @@ export async function persistBusiness(
       )
       .limit(1)
     if (same[0]) {
-      await tx
+      const seen = await tx
         .update(businesses)
         .set({ lastSeenAt: new Date(), staleAt: null })
         .where(
@@ -242,7 +244,8 @@ export async function persistBusiness(
               .where(eq(businessSources.sourceRecordId, same[0].id)),
           ),
         )
-      return { kind: 'unchanged', phonesRejected: 0 }
+        .returning({ id: businesses.id })
+      return { kind: 'unchanged', phonesRejected: 0, businessIds: seen.map((b) => b.id) }
     }
 
     const [rec] = await tx
@@ -257,7 +260,7 @@ export async function persistBusiness(
       })
       .onConflictDoNothing()
       .returning({ id: sourceRecords.id })
-    if (!rec) return { kind: 'unchanged', phonesRejected: 0 }
+    if (!rec) return { kind: 'unchanged', phonesRejected: 0, businessIds: [] }
 
     const nn = normalizeName(b.name)
     const phoneMap = new Map<string, string>() // e164 -> raw
@@ -386,6 +389,6 @@ export async function persistBusiness(
         })
     }
 
-    return { kind, phonesRejected, ...(rule ? { rule } : {}) }
+    return { kind, phonesRejected, businessIds: [businessId], ...(rule ? { rule } : {}) }
   })
 }

@@ -18,8 +18,8 @@ export type PingPayload = z.infer<typeof pingPayload>
 
 const discoverySearchBase = z.object({
   preset: z.string().min(1).max(40),
-  countryCode: z.string().length(2).optional(),
-  city: z.string().min(1).max(100).optional(),
+  countryCode: z.string().regex(/^[A-Za-z]{2}$/).optional(),
+  city: z.string().trim().min(1).max(100).optional(),
   useCache: z.boolean().default(true),
 })
 const needsArea = (v: { countryCode?: string | undefined; city?: string | undefined }) =>

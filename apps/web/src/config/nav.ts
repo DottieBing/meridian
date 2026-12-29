@@ -43,9 +43,9 @@ export const NAV: NavSection[] = [
   {
     label: 'DISCOVERY',
     items: [
-      { label: 'Discover Businesses', path: '/discover', icon: Search, phase: 2, summary: 'Find businesses by country, city and industry, filtered by what contact details they publish.' },
+      { label: 'Discover Businesses', path: '/discover', icon: Search },
       { label: 'Saved Searches', path: '/saved-searches', icon: Bookmark, phase: 2, summary: 'Re-run the discovery searches you use most.' },
-      { label: 'Discovery History', path: '/discovery-history', icon: Clock, phase: 2, summary: 'Every discovery run with its sources, counts and errors.' },
+      { label: 'Discovery History', path: '/discovery-history', icon: Clock },
     ],
   },
   {

@@ -20,9 +20,33 @@ export type Paged<T> = {
   page: { limit: number; offset: number; total: number }
 }
 
-export type PresetDto = { id: string; label: string; industry: string; niche: string }
+export type PresetDto = { id: string; label: string; industry: string; niche: string | null }
+
+export type DiscoveryRunDto = {
+  id: string
+  preset: string
+  countryCode: string | null
+  city: string | null
+  status: 'queued' | 'running' | 'completed' | 'failed'
+  attempts: number
+  summary: { area?: string; fetched?: number; usable?: number; created?: number; errors?: number } | null
+  error: string | null
+  startedAt: string | null
+  finishedAt: string | null
+  createdAt: string
+  /** Live counts over the leads this search found. All zero for searches made before leads were linked. */
+  leads: {
+    total: number
+    new: number
+    withWebsite: number
+    reachable: number
+    analysed: number
+    withProblems: number
+  }
+}
 
 export type BusinessFilters = {
+  runId?: string
   q?: string
   industry?: string
   hasWebsite?: boolean
@@ -166,6 +190,17 @@ export type InvestigationDto = {
 
 export type FindingSeverity = 'info' | 'low' | 'medium' | 'high' | 'critical'
 
+export type ReportPriority = 'now' | 'soon' | 'worth_doing'
+
+export type ReportCatalogueEntry = {
+  observed: string
+  whyItMatters: string
+  recommendation: string
+  priority: ReportPriority
+  /** Ready-to-use email sentence, or null when the issue is too minor to email about. Internal only. */
+  pitchLine: string | null
+}
+
 export type FindingDto = {
   id: string
   code: string
@@ -183,6 +218,8 @@ export type FindingDto = {
     excerpt: string | null
     capturedAt: string
   }
+  /** Plain-language version of the finding. null = no entry, show title and detail instead. */
+  catalogue: ReportCatalogueEntry | null
 }
 
 export type AuditSummary = {
@@ -300,18 +337,8 @@ export function resolveHeader(s: {
   return customised ? 'own' : 'meridian'
 }
 
-export type ReportPriority = 'now' | 'soon' | 'worth_doing'
-
-export type ReportCatalogueEntry = {
-  observed: string
-  whyItMatters: string
-  recommendation: string
-  priority: ReportPriority
-}
-
 export type ReportFindingDto = FindingDto & {
   evidence: FindingDto['evidence'] & { storagePath?: string | null }
-  catalogue: ReportCatalogueEntry | null
 }
 
 export type InternalReportDto = {
