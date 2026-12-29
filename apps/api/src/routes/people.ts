@@ -1,0 +1,82 @@
+import { SURE, addPerson, asPersonName, greeting, kindOf, normalizePersonName } from '@meridian/contacts'
+import { and, businesses, businessPeople, contactPoints, eq, evidence, sql, type Db } from '@meridian/db'
+import { learn } from '@meridian/discovery'
+import { addPersonRequest, reviewPersonRequest, uuidParam } from '@meridian/shared'
+import type { FastifyPluginAsync } from 'fastify'
+
+const RANK = { owner: 3, boss: 2, manager: 1 }
+
+/** A published address whose name part contains the person's first or last name. */
+function emailOf(name: string, emails: string[]): string | null {
+  const words = normalizePersonName(name).split(' ').filter((w) => w.length > 2)
+  return emails.find((e) => (e.split('@')[0] ?? '').split(/[._-]/).some((part) => words.includes(part))) ?? null
+}
+
+export const peopleRoutes =
+  (db: Db): FastifyPluginAsync =>
+  async (app) => {
+    app.get('/api/v1/businesses/:id/people', async (req, reply) => {
+      const p = uuidParam.safeParse(req.params)
+      if (!p.success) return reply.code(400).send({ error: 'Invalid id' })
+      const [biz] = await db.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, p.data.id)).limit(1)
+      if (!biz) return reply.code(404).send({ error: 'Business not found' })
+      const [rows, emails] = await Promise.all([
+        db
+          .select({
+            id: businessPeople.id, name: businessPeople.name, role: businessPeople.role, kind: businessPeople.kind,
+            confidence: businessPeople.confidence, review: businessPeople.review, staleAt: businessPeople.staleAt,
+            evidence: {
+              method: evidence.method, sourceUrl: evidence.sourceUrl, excerpt: evidence.excerpt, capturedAt: evidence.capturedAt,
+            },
+          })
+          .from(businessPeople)
+          .innerJoin(evidence, eq(evidence.id, businessPeople.evidenceId))
+          .where(eq(businessPeople.businessId, p.data.id)),
+        db
+          .select({ value: contactPoints.normalizedValue })
+          .from(contactPoints)
+          .where(and(eq(contactPoints.businessId, p.data.id), eq(contactPoints.type, 'email'), sql`${contactPoints.staleAt} is null`)),
+      ])
+      const people = rows
+        .map((r) => ({
+          ...r,
+          sure: r.review === 'confirmed' || (r.review === 'unreviewed' && !r.staleAt && r.confidence >= SURE),
+          email: emailOf(r.name, emails.map((e) => e.value)),
+        }))
+        .sort(
+          (a, b) =>
+            Number(a.review === 'rejected') - Number(b.review === 'rejected') ||
+            Number(b.sure) - Number(a.sure) || RANK[b.kind] - RANK[a.kind] ||
+            Number(b.review === 'confirmed') - Number(a.review === 'confirmed') || b.confidence - a.confidence,
+        )
+      const best = people.find((x) => x.sure) ?? null
+      return { data: { people, greeting: greeting(best, biz.name), greetingFor: best?.name ?? null } }
+    })
+
+    app.post('/api/v1/businesses/:id/people', async (req, reply) => {
+      const p = uuidParam.safeParse(req.params)
+      if (!p.success) return reply.code(400).send({ error: 'Invalid id' })
+      const body = addPersonRequest.safeParse(req.body ?? {})
+      if (!body.success) return reply.code(400).send({ error: 'Invalid payload', issues: body.error.issues })
+      const { name, role, sourceUrl } = body.data
+      const id = await addPerson(db, {
+        businessId: p.data.id, name: asPersonName(name, { allowSingle: true }) ?? name, role,
+        kind: kindOf(role) ?? 'manager', sourceUrl: sourceUrl ?? null,
+      })
+      return id ? reply.code(201).send({ data: { id } }) : reply.code(404).send({ error: 'Business not found' })
+    })
+
+    app.put('/api/v1/people/:id/review', async (req, reply) => {
+      const p = uuidParam.safeParse(req.params)
+      const body = reviewPersonRequest.safeParse(req.body ?? {})
+      if (!p.success || !body.success) return reply.code(400).send({ error: 'Invalid request' })
+      const [row] = await db
+        .update(businessPeople)
+        .set({ review: body.data.review })
+        .where(eq(businessPeople.id, p.data.id))
+        .returning({ id: businessPeople.id })
+      return row ? { data: row } : reply.code(404).send({ error: 'Person not found' })
+    })
+
+    app.get('/api/v1/insights', async () => ({ data: await learn(db, new Date().toISOString().slice(0, 10)) }))
+  }

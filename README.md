@@ -18,3 +18,7 @@ Local-first, open-source stack, no paid APIs required.
 2. In the new database, run once: `CREATE EXTENSION IF NOT EXISTS pg_trgm;`
 3. `cp .env.example .env`
 4. `pnpm install`
+
+## Optional settings
+
+- `OVERTURE_MAX_MB` (default 150): the most one search may download from Overture. Raise it in `.env` for big areas.

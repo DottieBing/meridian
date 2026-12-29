@@ -24,6 +24,8 @@ const GENERIC_LOCALS = new Set([
 const SKIP_FILE = /\.(pdf|jpe?g|png|gif|webp|svg|zip|docx?|xlsx?|pptx?|mp[34])(\?|$)/i
 const CONTACT_RE = /(contact|kontakt|epikoinon|επικοινων|get-in-touch|reach-us|find-us)/i
 
+const PEOPLE_RE = /(about|team|our-story|who-we-are|founder|leadership|management|meet-|directors|attorneys|doctors|staff|σχετικ|ομάδα|ιατρο)/
+
 const stripWww = (h: string) => h.toLowerCase().replace(/^www\./, '')
 
 function pagePath(href: string): string {
@@ -39,7 +41,7 @@ const isContactPageUrl = (href: string) => CONTACT_RE.test(pagePath(href))
 function pageScore(href: string, text: string): number {
   const hay = `${pagePath(href)} ${text}`.toLowerCase()
   if (CONTACT_RE.test(hay)) return 100
-  if (/(about|team|our-story|who-we-are|doctors|staff|σχετικ|ομάδα|ιατρο)/.test(hay)) return 50
+  if (PEOPLE_RE.test(hay)) return 50
   if (/(impressum|legal|privacy|terms)/.test(hay)) return 30
   return 0
 }
@@ -230,6 +232,12 @@ export async function scanWebsite(siteUrl: string, o: ScanOptions): Promise<Scan
   if (!candidates.some((c) => c.score === 100)) {
     const guess = new URL('/contact', home.finalUrl).toString()
     if (!seen.has(normalizeUrl(guess))) picked = [guess, ...picked].slice(0, maxPages - 1)
+  }
+
+  // Always leave room for one page that may name the owner, however many contact pages there are
+  const people = candidates.find((c) => c.score === 50)
+  if (people && !picked.some((h) => candidates.some((c) => c.href === h && c.score === 50))) {
+    picked = [...picked.slice(0, maxPages - 2), people.href]
   }
 
   for (const href of picked) {

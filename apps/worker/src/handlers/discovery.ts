@@ -6,7 +6,7 @@ import type { Boss } from '@meridian/queue'
 import { QUEUES, discoverySearchPayload } from '@meridian/shared'
 import type { Logger } from '../logger'
 
-const PERMANENT = new Set(['bad_input', 'area_not_found', 'query_error', 'parse'])
+const PERMANENT = new Set(['bad_input', 'area_not_found', 'query_error', 'parse', 'too_big'])
 
 export async function registerDiscovery(boss: Boss, db: Db, log: Logger): Promise<void> {
   // One handler loop, batches of 1: Overpass searches run strictly one at a time

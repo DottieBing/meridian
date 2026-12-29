@@ -1,6 +1,7 @@
 import type { BusinessDetail } from '@meridian/shared/api-types'
 import type { ReactNode } from 'react'
 import { industryLabel } from '../../lib/industries'
+import { stageOf } from '../../lib/stages'
 import { fmtDate } from '../../lib/format'
 import { Badge } from '../ui/Badge'
 
@@ -51,7 +52,7 @@ export function OverviewPanel({ biz }: { biz: BusinessDetail }) {
           <Row label="Niche">{biz.niche ?? '—'}</Row>
           <Row label="City">{biz.city ?? '—'}</Row>
           <Row label="Country">{biz.countryCode ?? '—'}</Row>
-          <Row label="Lead status">{biz.status}</Row>
+          <Row label="Lead status">{stageOf(biz.status).label}</Row>
           <Row label="First seen">{fmtDate(biz.firstSeenAt)}</Row>
           <Row label="Last seen">{fmtDate(biz.lastSeenAt)}</Row>
         </Card>

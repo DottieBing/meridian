@@ -10,6 +10,9 @@ import { Tabs, type TabDef } from '../components/ui/Tabs'
 import { isActiveScan, useBusiness, useScans, useStartScan } from '../lib/queries'
 import { AuditPanel } from '../components/leads/AuditPanel'
 import { MobilePanel } from '../components/leads/MobilePanel'
+import { OwnerPanel } from '../components/leads/OwnerPanel'
+import { ActivityPanel } from '../components/leads/ActivityPanel'
+import { StageSelect } from '../components/leads/StageSelect'
 
 export function BusinessDetailPage() {
   const { id = '' } = useParams()
@@ -29,6 +32,7 @@ export function BusinessDetailPage() {
       void qc.invalidateQueries({ queryKey: ['business', id] })
       void qc.invalidateQueries({ queryKey: ['audit-runs', id] })
       void qc.invalidateQueries({ queryKey: ['audit', id] })
+      void qc.invalidateQueries({ queryKey: ['people', id] })
     }
     wasScanning.current = scanning
   }, [scanning, id, qc])
@@ -61,11 +65,12 @@ export function BusinessDetailPage() {
   const tabs: TabDef[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'contacts', label: `Contacts (${liveContacts})` },
+    { id: 'owner', label: 'Owner' },
     { id: 'scans', label: 'Scans' },
     { id: 'audit', label: 'Website Audit' },
     { id: 'mobile', label: 'Mobile Check' },
     { id: 'opportunities', label: 'Opportunities', phase: 6 },
-    { id: 'activity', label: 'Activity', phase: 8 },
+    { id: 'activity', label: 'Activity' },
   ]
 
   return (
@@ -91,7 +96,8 @@ export function BusinessDetailPage() {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-start gap-2">
+          <StageSelect businessId={b.id} status={b.status} />
           <Link
             to={`/leads/${b.id}/report`}
             className="inline-flex items-center gap-2 rounded-md border border-border px-3.5 py-2 text-sm hover:bg-border/40"
@@ -119,6 +125,14 @@ export function BusinessDetailPage() {
       </div>
 
       <div className="mt-5">
+        {tab === 'owner' && (
+          <OwnerPanel
+            businessId={b.id}
+            businessName={b.name}
+            scanned={(scans.data ?? []).some((s) => s.status === 'completed' && (s.summary?.outcome === 'ok' || s.summary?.outcome === 'no_contacts'))}
+          />
+        )}
+        {tab === 'activity' && <ActivityPanel businessId={b.id} />}
         {tab === 'overview' && <OverviewPanel biz={b} />}
         {tab === 'contacts' && <ContactsPanel contacts={b.contacts} />}
         {tab === 'audit' && <AuditPanel businessId={b.id} hasWebsite={Boolean(site)} siteUrl={site?.url} />}

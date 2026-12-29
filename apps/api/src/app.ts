@@ -15,6 +15,8 @@ import multipart from '@fastify/multipart'
 import { reportSettingsRoutes } from './routes/report-settings'
 import { reportRoutes } from './routes/report'
 import { businessReportRoutes } from './routes/business-report'
+import { leadRoutes } from './routes/leads'
+import { peopleRoutes } from './routes/people'
 
 export type AppDeps = {
   config: Config
@@ -53,6 +55,8 @@ export async function buildApp({ config, db, boss, checkDb }: AppDeps) {
   await app.register(reportSettingsRoutes(db))
   await app.register(reportRoutes(db))
   await app.register(businessReportRoutes(db))
+  await app.register(leadRoutes(db))
+  await app.register(peopleRoutes(db))
 
   return app
 }

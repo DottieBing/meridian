@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import { BootScreen } from './components/brand/BootScreen'
 import { AppShell } from './components/layout/AppShell'
 import { PageHeader } from './components/ui/PageHeader'
@@ -10,6 +10,7 @@ import { DiscoverPage } from './pages/DiscoverPage'
 import { DiscoveryHistoryPage } from './pages/DiscoveryHistoryPage'
 import { Leads } from './pages/Leads'
 import { PlannedPage } from './pages/PlannedPage'
+import { WhatWorksPage } from './pages/WhatWorksPage'
 import { ReportSettingsPage } from './pages/ReportSettingsPage'
 import { InternalReportPage } from './pages/InternalReportPage'
 
@@ -29,6 +30,8 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Dashboard />} />
+          <Route path="what-works" element={<WhatWorksPage />} />
+          <Route path="owners" element={<Navigate to="/leads?owner=1" replace />} />
           <Route path="discover" element={<DiscoverPage />} />
           <Route path="discovery-history" element={<DiscoveryHistoryPage />} />
           <Route path="leads" element={<Leads />} />

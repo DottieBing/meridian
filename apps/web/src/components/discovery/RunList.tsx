@@ -9,7 +9,7 @@ export function RunList({ runs }: { runs: DiscoveryRunDto[] }) {
   return (
     <ul className="rounded-xl border border-border bg-surface">
       {runs.map((r) => (
-        <RunRow key={r.id} run={r} label={labels.get(r.preset) ?? r.preset} workerBusy={workerBusy} />
+        <RunRow key={r.id} run={r} label={r.preset === 'import' ? 'Added by you' : (labels.get(r.preset) ?? r.preset)} workerBusy={workerBusy} />
       ))}
     </ul>
   )

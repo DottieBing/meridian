@@ -7,6 +7,7 @@ import { Badge } from '../components/ui/Badge'
 import { PageHeader } from '../components/ui/PageHeader'
 import { businessExportUrl, startBulkAnalyse } from '../lib/api'
 import { fmtAgo } from '../lib/format'
+import { isStage, STAGES, stageOf } from '../lib/stages'
 import { SEVERE_SIGNALS, signalLabel } from '../lib/signals'
 import { industryLabel } from '../lib/industries'
 import { placeName } from '../lib/places'
@@ -70,6 +71,8 @@ export function Leads() {
 
   const q = params.get('q') ?? ''
   const runId = params.get('run') ?? ''
+  const stageParam = params.get('stage')
+  const stage = isStage(stageParam) ? stageParam : undefined
   const run = useDiscoveryRun(runId)
   const industry = params.get('industry') ?? ''
   const hasWebsite = params.get('web') === '1'
@@ -77,6 +80,7 @@ export function Leads() {
   const hasPhone = params.get('phone') === '1'
   const contactable = params.get('contact') === '1'
   const audited = params.get('audited') === '1'
+  const ownerKnown = params.get('owner') === '1'
   const mobileIssue = params.get('mobile') === '1'
   const minSeverity = SEVERITIES.find((s) => s === params.get('sev'))
   const sortParam = params.get('sort')
@@ -114,6 +118,7 @@ export function Leads() {
 
   const filters: BusinessFilters = {
     ...(runId ? { runId } : {}),
+    ...(stage ? { stage } : {}),
     ...(q ? { q } : {}),
     ...(industry ? { industry } : {}),
     ...(hasWebsite ? { hasWebsite: true } : {}),
@@ -121,6 +126,7 @@ export function Leads() {
     ...(hasPhone ? { hasPhone: true } : {}),
     ...(contactable ? { contactable: true } : {}),
     ...(audited ? { audited: true } : {}),
+    ...(ownerKnown ? { ownerKnown: true } : {}),
     ...(minSeverity ? { minSeverity } : {}),
     ...(tech ? { tech } : {}),
     ...(mobileIssue ? { mobileIssue: true } : {}),
@@ -137,7 +143,7 @@ export function Leads() {
   )
   const from = total === 0 ? 0 : page * PAGE_SIZE + 1
   const to = Math.min(total, (page + 1) * PAGE_SIZE)
-  const anyFilter = Boolean(runId || q || industry || hasWebsite || hasEmail || hasPhone || contactable || audited || minSeverity || tech || mobileIssue)
+  const anyFilter = Boolean(runId || ownerKnown || stage || q || industry || hasWebsite || hasEmail || hasPhone || contactable || audited || minSeverity || tech || mobileIssue)
 
   const analyse = useMutation({
     mutationFn: () => startBulkAnalyse({ ...(industry ? { industry } : {}), ...(runId ? { runId } : {}) }),
@@ -181,7 +187,9 @@ export function Leads() {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-l-2 border-line pl-3 text-sm">
           <span>
             {run.data
-              ? `Leads from one search: ${presets.data?.find((p) => p.id === run.data.preset)?.label ?? run.data.preset} in ${placeName(run.data)}`
+              ? run.data.preset === 'import'
+                ? 'Leads you added yourself'
+                : `Leads from one search: ${presets.data?.find((p) => p.id === run.data.preset)?.label ?? run.data.preset} in ${placeName(run.data)}`
               : 'Leads from one search'}
           </span>
           <button type="button" onClick={() => setParam('run', null)} className="text-muted hover:text-text">
@@ -201,6 +209,19 @@ export function Leads() {
             className="w-full rounded-md border border-border bg-surface py-1.5 pl-8 pr-3 text-sm outline-none placeholder:text-muted focus:border-line/60"
           />
         </div>
+        <select
+          value={stage ?? ''}
+          onChange={(e) => setParam('stage', e.target.value || null)}
+          aria-label="Where the lead stands"
+          className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm outline-none focus:border-line/60"
+        >
+          <option value="">Any stage</option>
+          {STAGES.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
         <select
           value={industry}
           onChange={(e) => setParam('industry', e.target.value || null)}
@@ -257,6 +278,7 @@ export function Leads() {
         <Toggle label="Has email" on={hasEmail} onClick={() => setParam('email', hasEmail ? null : '1')} />
         <Toggle label="Has phone" on={hasPhone} onClick={() => setParam('phone', hasPhone ? null : '1')} />
         <Toggle label="Contactable email" on={contactable} onClick={() => setParam('contact', contactable ? null : '1')} />
+        <Toggle label="Owner known" on={ownerKnown} onClick={() => setParam('owner', ownerKnown ? null : '1')} />
         <Toggle label="Analysed" on={audited} onClick={() => setParam('audited', audited ? null : '1')} />
         <Toggle label="Mobile issues" on={mobileIssue} onClick={() => setParam('mobile', mobileIssue ? null : '1')} />
         {anyFilter && (
@@ -328,6 +350,12 @@ export function Leads() {
                     {b.name}
                   </Link>
                   <div className="text-xs text-muted">{[b.niche ?? b.industry, b.city].filter(Boolean).join(' · ')}</div>
+                  {b.owner && <div className="mt-0.5 text-xs">{b.owner}</div>}
+                  {stageOf(b.status).id !== 'discovered' && (
+                    <div className="mt-1">
+                      <Badge tone={stageOf(b.status).tone}>{stageOf(b.status).label}</Badge>
+                    </div>
+                  )}
                 </td>
                 <td className="max-w-48 px-4 py-2.5">
                   <div className="truncate">{b.website ?? dash}</div>

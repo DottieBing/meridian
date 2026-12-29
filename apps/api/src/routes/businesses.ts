@@ -4,6 +4,7 @@ import {
 } from '@meridian/db'
 import { businessExportQuery, businessListQuery, uuidParam } from '@meridian/shared'
 import type { FastifyPluginAsync } from 'fastify'
+import { SURE } from '@meridian/contacts'
 import { catalogueFor, completeness, contactability } from '@meridian/website'
 
 type Filters = ReturnType<typeof businessExportQuery.parse>
@@ -76,8 +77,16 @@ const MOBILE_HEALTH = sql`(select (i.summary->'scores'->>'health')::int from inv
 
 const CONTACTABLE = `exists (select 1 from contact_points c where c.business_id = "businesses"."id" and c.type = 'email' and c.stale_at is null and coalesce(c.role, 'unknown') not in ('privacy_legal', 'no_reply', 'technical'))`
 
+/** The best person whose name is safe to use, by the same rule as the Owner tab. */
+const ownerField = (column: 'name' | 'role') =>
+  sql<string | null>`${sql.raw(
+    `(select p.${column} from business_people p where p.business_id = "businesses"."id" and (p.review = 'confirmed' or (p.review = 'unreviewed' and p.stale_at is null and p.confidence >= ${SURE})) order by case p.kind when 'owner' then 3 when 'boss' then 2 else 1 end desc, (p.review = 'confirmed') desc, p.confidence desc limit 1)`,
+  )}`
+
 function buildWhere(f: Filters) {
   return and(
+    f.ownerKnown === undefined ? undefined : f.ownerKnown ? sql`${ownerField('name')} is not null` : sql`${ownerField('name')} is null`,
+    f.stage ? eq(businesses.status, f.stage) : undefined,
     f.runId
       ? sql`exists (select 1 from discovery_run_businesses rb where rb.business_id = "businesses"."id" and rb.run_id = ${f.runId})`
       : undefined,
@@ -137,6 +146,7 @@ export const businessRoutes =
         .select({
           id: businesses.id,
           name: businesses.name,
+          owner: ownerField('name'),
           industry: businesses.industry,
           niche: businesses.niche,
           city: businesses.city,
@@ -207,6 +217,9 @@ export const businessRoutes =
           industry: businesses.industry,
           niche: businesses.niche,
           city: businesses.city,
+          stage: businesses.status,
+          owner: ownerField('name'),
+          ownerRole: ownerField('role'),
           website: sql<string | null>`(select w.url from websites w where w.business_id = "businesses"."id" order by w.is_primary desc, w.created_at asc limit 1)`,
           email: sql<string | null>`(select c.value from contact_points c where c.business_id = "businesses"."id" and c.type = 'email' and c.stale_at is null and coalesce(c.role, 'unknown') not in ('privacy_legal', 'no_reply', 'technical') order by c.confidence desc, c.first_seen_at asc limit 1)`,
           emailRole: sql<string | null>`(select c.role from contact_points c where c.business_id = "businesses"."id" and c.type = 'email' and c.stale_at is null and coalesce(c.role, 'unknown') not in ('privacy_legal', 'no_reply', 'technical') order by c.confidence desc, c.first_seen_at asc limit 1)`,
@@ -220,17 +233,19 @@ export const businessRoutes =
           mobileIssues: sql<string[]>`array(select f.code from findings f where f.investigation_id = ${LATEST_MOBILE} and f.is_objective and f.severity in ('medium','high','critical') order by case f.severity when 'critical' then 3 when 'high' then 2 else 1 end desc, f.code limit 3)`,
         })
         .from(businesses)
-        .where(buildWhere(f))
+        // A lead who asked not to be contacted never goes into a file that may be used for outreach
+        .where(and(buildWhere(f), sql`${businesses.status} <> 'do_not_contact'`))
         .orderBy(...orderFor(f.sort))
         .limit(5000)
 
-      const header = ['lead_id', 'name', 'industry', 'niche', 'city', 'website', 'platform', 'email', 'email_type', 'phone', 'audit_status', 'issue_weight', 'health', 'contactability', 'completeness', 'top_issues', 'mobile_issues']
+      const header = ['lead_id', 'name', 'industry', 'niche', 'city', 'website', 'platform', 'email', 'email_type', 'phone', 'audit_status', 'issue_weight', 'health', 'contactability', 'completeness', 'top_issues', 'mobile_issues', 'stage', 'owner', 'owner_role']
       const lines = rows.map((r) =>
         [
           cell(r.id), cell(r.name), cell(r.industry), cell(r.niche), cell(r.city), cell(r.website), cell(r.platform),
           cell(r.email), cell(r.emailRole), cell(r.phone, true), cell(r.auditOutcome), cell(r.auditOutcome ? r.issueWeight : ''),
           cell(r.health), cell(leadScores(r).contactability), cell(leadScores(r).completeness),
           cell(r.issues.map(plain).join(' | ')), cell(r.mobileIssues.map(plain).join(' | ')),
+          cell(r.stage), cell(r.owner), cell(r.ownerRole),
         ].join(','),
       )
       const stamp = new Date().toISOString().slice(0, 10)

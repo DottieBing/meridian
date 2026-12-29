@@ -1,6 +1,7 @@
-import type { BusinessFilters, DiscoveryRunDto, InvestigationDto } from '@meridian/shared/api-types'
+import type { BusinessFilters, DiscoveryRunDto, InvestigationDto, LeadStage } from '@meridian/shared/api-types'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  fetchActivity,
   fetchAudit,
   fetchAuditRuns,
   fetchBusiness,
@@ -8,10 +9,13 @@ import {
   fetchDiscoveryRun,
   fetchDiscoveryRuns,
   fetchHealth,
+  fetchInsights,
+  fetchPeople,
   fetchPresets,
   fetchScans,
   fetchWorkspaces,
   startContactScan,
+  updateLead,
   startWebsiteAudit,
   fetchTechOptions,
   fetchMobileAudit,
@@ -186,4 +190,31 @@ export function useRemoveReportLogo() {
 
 export function useInternalReport(businessId: string) {
   return useQuery({ queryKey: ['internal-report', businessId], queryFn: () => fetchInternalReport(businessId), enabled: businessId.length > 0 })
+}
+
+export function useActivity(businessId: string) {
+  return useQuery({ queryKey: ['activity', businessId], queryFn: () => fetchActivity(businessId), retry: false })
+}
+
+export function useUpdateLead(businessId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { status?: LeadStage; note?: string }) => updateLead(businessId, v),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['business', businessId] }),
+        qc.invalidateQueries({ queryKey: ['activity', businessId] }),
+        qc.invalidateQueries({ queryKey: ['businesses'] }),
+        qc.invalidateQueries({ queryKey: ['discovery-runs'] }),
+        qc.invalidateQueries({ queryKey: ['insights'] }),
+      ]),
+  })
+}
+
+export function usePeople(businessId: string) {
+  return useQuery({ queryKey: ['people', businessId], queryFn: () => fetchPeople(businessId), retry: false })
+}
+
+export function useInsights() {
+  return useQuery({ queryKey: ['insights'], queryFn: fetchInsights, retry: false })
 }

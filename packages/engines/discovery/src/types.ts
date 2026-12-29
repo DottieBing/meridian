@@ -9,6 +9,7 @@ export type ErrorKind =
   | 'query_error'
   | 'area_not_found'
   | 'bad_input'
+  | 'too_big'
 
 export class DiscoveryError extends Error {
   readonly kind: ErrorKind
@@ -43,16 +44,21 @@ export type OverpassResponse = {
   osm3s?: { timestamp_osm_base?: string }
 }
 
+export type ProviderId = 'osm' | 'overture' | 'manual'
+
 export type DiscoveredBusiness = {
-  provider: 'osm'
+  provider: ProviderId
   externalId: string
-  sourceUrl: string
+  sourceUrl: string | null
   name: string
   website?: { url: string; domain: string; isSocial: boolean; isAggregator: boolean }
+  socials: string[]
   emails: string[]
   phones: string[]
   address: { street?: string; city?: string; postcode?: string; country?: string }
   lat?: number
   lon?: number
   tags: Record<string, string>
+  /** Facts about the record that change between releases, kept out of the "has this changed?" check. */
+  extra?: Record<string, unknown>
 }

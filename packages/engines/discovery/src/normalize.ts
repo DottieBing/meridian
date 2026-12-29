@@ -2,7 +2,8 @@ import type { DiscoveredBusiness, OsmElement } from './types'
 
 const SOCIAL = [
   'facebook.com', 'instagram.com', 'linkedin.com', 'twitter.com', 'x.com',
-  'tiktok.com', 'youtube.com', 'linktr.ee', 'wa.me',
+  'tiktok.com', 'youtube.com', 'linktr.ee', 'wa.me', 'whatsapp.com', 'wa.link', 'fb.com', 'fb.me', 'threads.net',
+  'threads.com', 'pinterest.com', 't.me', 'telegram.me', 'snapchat.com', 'beacons.ai',
 ]
 
 const AGGREGATORS = [
@@ -12,6 +13,9 @@ const AGGREGATORS = [
   'foursquare.com', 'yellowpages.com', 'yell.com', 'zocdoc.com', 'whatclinic.com', 'justdial.com',
   'opentable.com', 'thefork.com', 'ubereats.com', 'doordash.com', 'grubhub.com', 'zomato.com',
   'fresha.com', 'treatwell.com', 'booksy.com', 'etsy.com', 'vconnect.com', 'businesslist.com.ng',
+  // Shared shop and payment sites: many sellers on one address, so the address does not identify one of them
+  'selar.co', 'selar.com', 'paystack.com', 'paystack.shop', 'flutterwave.com', 'jumia.com.ng', 'jumia.com',
+  'jiji.ng', 'jiji.com', 'konga.com', 'gumroad.com', 'eventbrite.com',
 ]
 // The same sites under country addresses: tripadvisor.co.uk, airbnb.com.cy, yelp.de, ...
 const COUNTRY_LISTINGS =
@@ -21,7 +25,7 @@ const matches = (domain: string, list: string[]) =>
 const looksLikeAggregator = (domain: string) =>
   matches(domain, AGGREGATORS) || COUNTRY_LISTINGS.test(domain)
 
-function parseWebsite(raw: string | undefined): DiscoveredBusiness['website'] {
+export function parseWebsite(raw: string | undefined): DiscoveredBusiness['website'] {
   const first = raw?.split(';')[0]?.trim()
   if (!first) return undefined
   try {
@@ -54,6 +58,18 @@ function parsePhones(...raws: Array<string | undefined>): string[] {
   return [...new Set(out)]
 }
 
+const SOCIAL_TAGS = ['facebook', 'instagram', 'tiktok', 'twitter', 'linkedin', 'youtube'] as const
+
+/** OSM stores these as a full address or just the handle. */
+function socialUrl(site: (typeof SOCIAL_TAGS)[number], raw: string | undefined): string[] {
+  const v = raw?.split(';')[0]?.trim()
+  if (!v) return []
+  if (/^https?:\/\//i.test(v)) return parseWebsite(v)?.isSocial ? [v] : []
+  return /^@?[\w.-]+$/.test(v) && site !== 'linkedin' && site !== 'youtube'
+    ? [`https://www.${site}.com/${site === 'tiktok' ? '@' : ''}${v.replace(/^@/, '')}`]
+    : []
+}
+
 /** Returns undefined for elements without a name: we can't use those as leads. */
 export function normalizeElement(el: OsmElement): DiscoveredBusiness | undefined {
   const t = el.tags ?? {}
@@ -71,6 +87,7 @@ export function normalizeElement(el: OsmElement): DiscoveredBusiness | undefined
     sourceUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
     name,
     ...(website ? { website } : {}),
+    socials: SOCIAL_TAGS.flatMap((k) => socialUrl(k, t[`contact:${k}`] ?? t[k])),
     emails: parseEmails(t['email'] ?? t['contact:email']),
     phones: parsePhones(t['phone'], t['contact:phone'], t['mobile'], t['contact:mobile']),
     address: {

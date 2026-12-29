@@ -2,6 +2,7 @@ import {
   and, contactPoints, eq, evidence, investigations, sql, suppressions, websites, businesses, type Db,
 } from '@meridian/db'
 import { scanWebsite } from './scan'
+import { savePeople } from './people-store'
 import type { Log } from './types'
 import { savePageSnapshots, isOnline } from '@meridian/crawl'
 
@@ -87,6 +88,19 @@ export async function runContactScan(db: Db, id: string, log: Log): Promise<Reco
     )
   } catch (e) {
     log(`snapshot save failed for ${site.domain}: ${e instanceof Error ? e.message : String(e)}`)
+  }
+
+  let people = 0
+  if (result.captured.length > 0) {
+    try {
+      people = await savePeople(
+        db,
+        { workspaceId: inv.workspaceId, businessId: biz.id, businessName: biz.name },
+        result.captured.map((p) => ({ url: p.finalUrl, html: p.html, hash: p.hash })),
+      )
+    } catch (e) {
+      log(`owner search failed for ${site.domain}: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
 
   let suppressedSkipped = 0
@@ -184,6 +198,7 @@ export async function runContactScan(db: Db, id: string, log: Log): Promise<Reco
     skipped: result.skipped,
     found: { email: count('email'), phone: count('phone'), social: count('social'), contact_form: count('contact_form') },
     newContacts: inserted,
+    people,
     updatedContacts: updated,
     suppressedSkipped,
     durationMs: result.durationMs,

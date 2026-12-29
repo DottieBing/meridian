@@ -10,7 +10,8 @@
   },
   "scripts": {
     "probe": "tsx --env-file=../../../.env src/probe.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test src/discovery.test.ts src/learning.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -20,6 +21,8 @@
   "dependencies": {
     "@meridian/db": "workspace:*",
     "@meridian/shared": "workspace:*",
+    "hyparquet": "^1.35.3",
+    "hyparquet-compressors": "^1.1.5",
     "libphonenumber-js": "^1.13.16"
   }
 }

@@ -10,7 +10,9 @@
   },
   "scripts": {
     "probe": "tsx --env-file=../../../.env src/probe.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "find-owners": "tsx --env-file=../../../.env src/find-owners.ts",
+    "test": "node --import tsx --test src/people.test.ts"
   },
   "dependencies": {
     "@meridian/crawl": "workspace:*",

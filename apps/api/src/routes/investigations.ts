@@ -63,6 +63,7 @@ export const investigationRoutes =
         .where(
           and(
             eq(websites.isPrimary, true),
+            sql`${businesses.status} not in ('do_not_contact', 'not_suitable')`,
             f.runId
               ? sql`exists (select 1 from discovery_run_businesses rb where rb.business_id = ${websites.businessId} and rb.run_id = ${f.runId})`
               : undefined,

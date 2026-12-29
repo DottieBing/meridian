@@ -1,9 +1,9 @@
 import { workspaces, type Db } from '@meridian/db'
 import {
-  PRESETS, attachJob, countRuns, createRun, findActiveRun, getRun, isPresetId, listRuns, markFailed,
+  PRESETS, attachJob, countRuns, createRun, findActiveRun, getRun, importLeads, isPresetId, listRuns, markFailed,
 } from '@meridian/discovery'
 import type { Boss } from '@meridian/queue'
-import { QUEUES, discoverySearchRequest, pagingQuery, uuidParam } from '@meridian/shared'
+import { QUEUES, discoverySearchRequest, importLeadsRequest, pagingQuery, uuidParam } from '@meridian/shared'
 import type { FastifyPluginAsync } from 'fastify'
 
 export const discoveryRoutes =
@@ -51,6 +51,20 @@ export const discoveryRoutes =
       }
       await attachJob(db, runId, jobId)
       return reply.code(202).send({ data: { runId, jobId } })
+    })
+
+    // Addresses the operator found elsewhere, e.g. an Instagram seller. Small enough to do while they wait.
+    app.post('/api/v1/discovery/imports', async (req, reply) => {
+      const parsed = importLeadsRequest.safeParse(req.body ?? {})
+      if (!parsed.success) return reply.code(400).send({ error: 'Invalid payload', issues: parsed.error.issues })
+      const { preset, ...rest } = parsed.data
+      if (preset && !isPresetId(preset)) return reply.code(400).send({ error: `Unknown preset "${preset}"` })
+      const [ws] = await db.select({ id: workspaces.id }).from(workspaces).limit(1)
+      if (!ws) return reply.code(409).send({ error: 'No workspace exists. Run pnpm db:seed.' })
+      const data = await importLeads(db, {
+        ...rest, workspaceId: ws.id, preset: preset && isPresetId(preset) ? preset : undefined,
+      })
+      return reply.code(data.runId ? 201 : 200).send({ data })
     })
 
     app.get('/api/v1/discovery/runs', async (req, reply) => {

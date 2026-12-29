@@ -19,10 +19,19 @@ const STATUS: Record<DiscoveryRunDto['status'], { label: string; tone: Tone }> =
   failed: { label: 'Failed', tone: 'danger' },
 }
 
+const SOURCE_NAMES: Record<string, string> = { osm: 'OpenStreetMap', overture: 'Overture' }
+
+/** Why one source gave nothing while the search as a whole still worked. */
+function sourceProblem(error: string | undefined): string {
+  return error?.startsWith('[too_big]') ? 'area too big for it, add a city' : 'could not be reached, search again to fill the gap'
+}
+
 /** The stored error starts with its kind in brackets, e.g. "[timeout] Overpass: ...". */
 function explainError(error: string | null, hasCity: boolean): string {
   const kind = /^\[(\w+)\]/.exec(error ?? '')?.[1]
   switch (kind) {
+    case 'too_big':
+      return 'This area is too big to search in one go. Add a city, state or region and try again.'
     case 'timeout':
     case 'query_error':
       return hasCity
@@ -69,6 +78,9 @@ export function RunRow({ run, label, workerBusy }: { run: DiscoveryRunDto; label
   const stuck = run.status === 'running' && secs > STUCK_AFTER_S
   const { leads } = run
   const usable = run.summary?.usable ?? 0
+  const sources = run.summary?.sources ?? []
+  const imported = run.preset === 'import'
+  const mb = sources.reduce((n, x) => n + (x.downloadedMb ?? 0), 0)
   const untracked = run.status === 'completed' && leads.total === 0 && usable > 0
   const saveErrors = run.summary?.errors ?? 0
 
@@ -94,7 +106,7 @@ export function RunRow({ run, label, workerBusy }: { run: DiscoveryRunDto; label
             <Badge tone={stuck ? 'warn' : STATUS[run.status].tone}>{stuck ? 'Stopped' : STATUS[run.status].label}</Badge>
           </div>
           <div className="mt-0.5 text-xs text-muted" title={run.summary?.area}>
-            {placeName(run)} · {fmtAgo(run.createdAt)}
+            {[placeName(run), fmtAgo(run.createdAt)].filter(Boolean).join(' · ')}
           </div>
         </div>
 
@@ -111,9 +123,11 @@ export function RunRow({ run, label, workerBusy }: { run: DiscoveryRunDto; label
                 <Sparkles size={13} /> Check websites
               </button>
             )}
-            <button type="button" disabled={again.isPending} onClick={() => again.mutate()} className={BUTTON}>
-              <RotateCw size={13} /> Search again
-            </button>
+            {!imported && (
+              <button type="button" disabled={again.isPending} onClick={() => again.mutate()} className={BUTTON}>
+                <RotateCw size={13} /> Search again
+              </button>
+            )}
             {leads.total > 0 && (
               <Link
                 to={`/leads?run=${run.id}`}
@@ -128,7 +142,7 @@ export function RunRow({ run, label, workerBusy }: { run: DiscoveryRunDto; label
 
       {run.status === 'running' && !stuck && (
         <p className="mt-2 text-sm text-muted">
-          {leads.total > 0 ? `${leads.total.toLocaleString()} saved so far` : 'Asking the map service'} ·{' '}
+          {leads.total > 0 ? `${leads.total.toLocaleString()} saved so far` : 'Asking every source'} ·{' '}
           {fmtUptime(secs)}. Big areas can take a few minutes.
         </p>
       )}
@@ -164,11 +178,25 @@ export function RunRow({ run, label, workerBusy }: { run: DiscoveryRunDto; label
           <Count n={leads.reachable} label="with email or phone" />
           <Count n={leads.analysed} label="checked" />
           {leads.analysed > 0 && <Count n={leads.withProblems} label="with serious problems" />}
+          {leads.contacted > 0 && <Count n={leads.contacted} label="contacted" />}
+          {leads.contacted > 0 && <Count n={leads.replied} label="replied" />}
+          {leads.clients > 0 && <Count n={leads.clients} label={leads.clients === 1 ? 'client' : 'clients'} />}
         </div>
       )}
-      {run.status === 'completed' && usable === 0 && (
+      {run.status === 'completed' && sources.length > 0 && (
+        <p className="mt-1.5 text-xs text-muted">
+          {sources.map((x, i) => (
+            <span key={x.id} className={x.ok ? '' : 'text-warn'}>
+              {i > 0 && <span className="text-muted"> · </span>}
+              {SOURCE_NAMES[x.id] ?? x.id}: {x.ok ? `${x.found.toLocaleString()} found` : sourceProblem(x.error)}
+            </span>
+          ))}
+          {mb >= 0.1 && ` · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB of data used`}
+        </p>
+      )}
+      {run.status === 'completed' && usable === 0 && !imported && sources.every((x) => x.ok) && (
         <p className="mt-2 text-sm text-muted">
-          The map has no named businesses of this type here. That means nobody has added them, not that there are none.
+          None of the sources list a business of this type here. That does not mean there are none.
           Try a bigger area or a related type.
         </p>
       )}

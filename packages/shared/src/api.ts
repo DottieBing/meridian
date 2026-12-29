@@ -11,7 +11,34 @@ export const pagingQuery = z.object(paging)
 
 export const uuidParam = z.object({ id: z.string().uuid() })
 
+/** The stages the operator sets by hand. "discovered" puts a lead back to the start. */
+export const LEAD_STAGES = [
+  'discovered', 'contacted', 'replied', 'meeting_booked', 'converted', 'unresponsive', 'not_suitable', 'do_not_contact',
+] as const
+
+export const leadUpdateRequest = z
+  .object({
+    status: z.enum(LEAD_STAGES).optional(),
+    note: z.string().trim().min(1).max(2000).optional(),
+  })
+  .refine((v) => v.status !== undefined || v.note !== undefined, { message: 'Provide a status, a note, or both' })
+
+export const addPersonRequest = z.object({
+  name: z.string().trim().min(2).max(120),
+  role: z.string().trim().min(2).max(80),
+  sourceUrl: z.string().trim().url().max(600).regex(/^https?:\/\//i).optional(),
+})
+export const reviewPersonRequest = z.object({ review: z.enum(['unreviewed', 'confirmed', 'rejected']) })
+
+export const importLeadsRequest = z.object({
+  lines: z.array(z.string().trim().min(1).max(600)).min(1).max(200),
+  countryCode: z.string().regex(/^[A-Za-z]{2}$/).optional(),
+  preset: z.string().max(40).optional(),
+})
+
 export const businessListQuery = z.object({
+  ownerKnown: flag.optional(),
+  stage: z.enum(LEAD_STAGES).optional(),
   runId: z.string().uuid().optional(),
   q: z.string().trim().min(1).max(100).optional(),
   industry: z.string().max(60).optional(),

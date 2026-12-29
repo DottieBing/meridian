@@ -1,6 +1,6 @@
 import { fetchJson, withCache } from './http'
 import { normalizeElement } from './normalize'
-import { resolveCity } from './nominatim'
+import { resolveArea, type ResolvedArea } from './nominatim'
 import { PRESETS, type PresetId } from './presets'
 import { DiscoveryError, type DiscoveredBusiness, type Log, type OverpassResponse } from './types'
 
@@ -9,6 +9,9 @@ const CLIENT_TIMEOUT_MS = 120_000
 const OVERPASS_TTL_MS = 24 * 3_600_000
 
 export type OverpassSearch = {
+  /** Already looked up by the caller, to save asking twice. */
+  area?: ResolvedArea
+
   preset: PresetId
   countryCode?: string
   city?: string
@@ -46,7 +49,7 @@ export async function searchOverpass(search: OverpassSearch, log: Log): Promise<
   let areaClause: string
   let areaLabel: string
   if (search.city) {
-    const area = await resolveCity(search.city, cc, useCache, log)
+    const area = search.area ?? await resolveArea(search.city, cc, useCache, log)
     areaClause = `area(${area.overpassAreaId})->.a;`
     areaLabel = area.displayName
   } else if (cc) {

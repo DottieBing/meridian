@@ -2,7 +2,15 @@ import { Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 
 /** One sentence the operator can drop straight into an email to the business. */
-export function PitchLine({ text }: { text: string }) {
+export function PitchLine({
+  text,
+  label = 'Say it in your email',
+  quoted = true,
+}: {
+  text: string
+  label?: string
+  quoted?: boolean
+}) {
   const [copied, setCopied] = useState(false)
 
   const copy = async () => {
@@ -18,8 +26,8 @@ export function PitchLine({ text }: { text: string }) {
   return (
     <div className="mt-2.5 flex items-start justify-between gap-3 border-l-2 border-line pl-3">
       <div>
-        <div className="text-xs text-muted">Say it in your email</div>
-        <p className="text-sm">“{text}”</p>
+        <div className="text-xs text-muted">{label}</div>
+        <p className="text-sm">{quoted ? `“${text}”` : text}</p>
       </div>
       <button
         type="button"

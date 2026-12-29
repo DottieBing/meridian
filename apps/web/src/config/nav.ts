@@ -38,7 +38,10 @@ export type NavSection = { label: string; items: NavItem[] }
 export const NAV: NavSection[] = [
   {
     label: 'OVERVIEW',
-    items: [{ label: 'Dashboard', path: '/', icon: LayoutDashboard }],
+    items: [
+      { label: 'Dashboard', path: '/', icon: LayoutDashboard },
+      { label: 'What Works', path: '/what-works', icon: TrendingUp },
+    ],
   },
   {
     label: 'DISCOVERY',
@@ -52,7 +55,7 @@ export const NAV: NavSection[] = [
     label: 'INTELLIGENCE',
     items: [
       { label: 'Contact Intelligence', path: '/contacts', icon: AtSign, phase: 3, summary: 'Public emails, phone numbers and contact pages, each tied to its evidence.' },
-      { label: 'Owner Intelligence', path: '/owners', icon: User, phase: 9, summary: 'Publicly disclosed owners and decision-makers, with sources and confidence.' },
+      { label: 'Owner Intelligence', path: '/owners', icon: User },
       { label: 'Website Intelligence', path: '/websites', icon: Globe, phase: 4, summary: 'Performance, SEO, mobile and technical audits with measurable findings.' },
       { label: 'Competitor Intelligence', path: '/competitors', icon: Swords, phase: 9, summary: 'Evidence-based comparisons against competing websites.' },
       { label: 'Opportunity Intelligence', path: '/opportunities', icon: Target, phase: 6, summary: 'Ranked problems, matched services and explainable scores.' },

@@ -5,7 +5,7 @@ import {
   type Db,
 } from '@meridian/db'
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
-import type { DiscoveredBusiness } from './types'
+import type { DiscoveredBusiness, ProviderId } from './types'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type MatchRule = 'source_record' | 'domain' | 'phone_name' | 'name_location'
@@ -170,9 +170,17 @@ async function addLocation(
   })
 }
 
+const SOURCE: Record<ProviderId, { method: string; license: string; attribution: string }> = {
+  osm: { method: 'osm-overpass', license: 'ODbL 1.0', attribution: '© OpenStreetMap contributors' },
+  overture: {
+    method: 'overture-places', license: 'CDLA-Permissive-2.0, Apache-2.0 or CC0-1.0', attribution: 'Overture Maps Foundation',
+  },
+  manual: { method: 'added-by-hand', license: 'n/a', attribution: 'Added by the operator' },
+}
+
 const EXCERPT_KEYS = [
   'name', 'website', 'contact:website', 'url', 'email', 'contact:email',
-  'phone', 'contact:phone', 'mobile', 'contact:mobile',
+  'phone', 'contact:phone', 'mobile', 'contact:mobile', 'social', 'category',
 ]
 
 const words = (s: string) => s.trim().split(/\s+/)
@@ -196,17 +204,25 @@ function brandName(names: string[], domain: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-/** When one domain covers several differently-named properties, name the business after the group. */
+/**
+ * When one domain covers several differently-named properties, name the business after the group. Names are only
+ * compared within one source: two sources spelling the same business differently is not a group.
+ */
 async function maybeRebrand(tx: Tx, businessId: string, domain: string): Promise<void> {
   const rows = await tx
-    .select({ name: sql<string | null>`${sourceRecords.payload}->'tags'->>'name'` })
+    .select({ provider: sourceRecords.provider, name: sql<string | null>`${sourceRecords.payload}->'tags'->>'name'` })
     .from(sourceRecords)
     .innerJoin(businessSources, eq(businessSources.sourceRecordId, sourceRecords.id))
     .where(eq(businessSources.businessId, businessId))
-  const byNormalized = new Map<string, string>()
-  for (const r of rows) if (r.name) byNormalized.set(normalizeName(r.name), r.name)
-  if (byNormalized.size < 2) return // same property seen twice (node + way): keep its own name
-  const brand = brandName([...byNormalized.values()], domain)
+  const byProvider = new Map<string, Map<string, string>>()
+  for (const r of rows) {
+    if (!r.name || r.provider === 'manual') continue // pasted names are often guessed from the address
+    const names = byProvider.get(r.provider) ?? new Map<string, string>()
+    byProvider.set(r.provider, names.set(normalizeName(r.name), r.name))
+  }
+  const largest = [...byProvider.values()].sort((x, y) => y.size - x.size)[0]
+  if (!largest || largest.size < 2) return // same property seen twice (node + way): keep its own name
+  const brand = brandName([...largest.values()], domain)
   await tx
     .update(businesses)
     .set({ name: brand, normalizedName: normalizeName(brand) })
@@ -255,7 +271,7 @@ export async function persistBusiness(
         provider: b.provider,
         externalId: b.externalId,
         url: b.sourceUrl,
-        payload: { tags: b.tags, lat: b.lat ?? null, lon: b.lon ?? null },
+        payload: { tags: b.tags, lat: b.lat ?? null, lon: b.lon ?? null, ...(b.extra ? { extra: b.extra } : {}) },
         contentHash: hash,
       })
       .onConflictDoNothing()
@@ -313,7 +329,7 @@ export async function persistBusiness(
         workspaceId: ctx.workspaceId,
         kind: 'directory_listing',
         sourceUrl: b.sourceUrl,
-        method: 'osm-overpass',
+        method: SOURCE[b.provider].method,
         excerpt: JSON.stringify(
           Object.fromEntries(EXCERPT_KEYS.filter((k) => b.tags[k] !== undefined).map((k) => [k, b.tags[k]])),
         ),
@@ -322,8 +338,8 @@ export async function persistBusiness(
           provider: b.provider,
           externalId: b.externalId,
           searchPreset,
-          license: 'ODbL 1.0',
-          attribution: '© OpenStreetMap contributors',
+          license: SOURCE[b.provider].license,
+          attribution: SOURCE[b.provider].attribution,
         },
       })
       .returning({ id: evidence.id })
@@ -360,11 +376,9 @@ export async function persistBusiness(
     for (const [e164, raw] of phoneMap) {
       rows.set(`phone:${e164}`, { type: 'phone', value: raw, normalizedValue: e164, classification: 'unknown' })
     }
-    if (b.website?.isSocial) {
-      const v = b.website.url
-      rows.set(`social:${v.toLowerCase()}`, {
-        type: 'social', value: v, normalizedValue: v.toLowerCase(), classification: 'business',
-      })
+    for (const v of new Set([...b.socials, ...(b.website?.isSocial ? [b.website.url] : [])])) {
+      const key = v.toLowerCase().replace(/\/+$/, '')
+      rows.set(`social:${key}`, { type: 'social', value: v, normalizedValue: key, classification: 'business' })
     }
     if (rows.size > 0) {
       await tx

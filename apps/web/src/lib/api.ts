@@ -4,6 +4,12 @@ import type {
   BusinessFilters,
   BusinessListItem,
   DiscoveryRunDto,
+  ImportResultDto,
+  InsightsDto,
+  LeadEventDto,
+  LeadStage,
+  PeopleDto,
+  PersonDto,
   HealthResponse,
   InternalReportDto,
   InvestigationDto,
@@ -37,6 +43,8 @@ export async function fetchWorkspaces(): Promise<WorkspaceDto[]> {
 function businessQuery(f: BusinessFilters, paging: boolean): URLSearchParams {
   const p = new URLSearchParams()
   if (f.runId) p.set('runId', f.runId)
+  if (f.ownerKnown !== undefined) p.set('ownerKnown', String(f.ownerKnown))
+  if (f.stage) p.set('stage', f.stage)
   if (f.q) p.set('q', f.q)
   if (f.industry) p.set('industry', f.industry)
   if (f.hasWebsite !== undefined) p.set('hasWebsite', String(f.hasWebsite))
@@ -89,6 +97,40 @@ export async function startDiscovery(v: DiscoverySearch): Promise<'started' | 'a
   }
   if (!res.ok) throw new Error(`Request failed: HTTP ${res.status}`)
   return 'started'
+}
+
+const jsonPost = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+export async function importLeads(v: { lines: string[]; countryCode?: string; preset?: string }): Promise<ImportResultDto> {
+  return (await getJson<{ data: ImportResultDto }>('/api/v1/discovery/imports', jsonPost(v))).data
+}
+
+export async function fetchActivity(businessId: string): Promise<LeadEventDto[]> {
+  return (await getJson<{ data: LeadEventDto[] }>(`/api/v1/businesses/${businessId}/activity`)).data
+}
+
+export async function updateLead(businessId: string, v: { status?: LeadStage; note?: string }): Promise<void> {
+  await getJson(`/api/v1/businesses/${businessId}/activity`, jsonPost(v))
+}
+
+export async function fetchPeople(businessId: string): Promise<PeopleDto> {
+  return (await getJson<{ data: PeopleDto }>(`/api/v1/businesses/${businessId}/people`)).data
+}
+
+export async function addPerson(businessId: string, v: { name: string; role: string; sourceUrl?: string }): Promise<void> {
+  await getJson(`/api/v1/businesses/${businessId}/people`, jsonPost(v))
+}
+
+export async function reviewPerson(id: string, review: PersonDto['review']): Promise<void> {
+  await getJson(`/api/v1/people/${id}/review`, { ...jsonPost({ review }), method: 'PUT' })
+}
+
+export async function fetchInsights(): Promise<InsightsDto> {
+  return (await getJson<{ data: InsightsDto }>('/api/v1/insights')).data
 }
 
 export function fetchDiscoveryRuns(limit: number, offset: number): Promise<Paged<DiscoveryRunDto>> {

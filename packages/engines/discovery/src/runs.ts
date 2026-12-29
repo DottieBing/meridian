@@ -1,4 +1,4 @@
-import { and, desc, discoveryRuns, eq, inArray, sql, type Db } from '@meridian/db'
+import { and, desc, discoveryRuns, eq, inArray, sql, type Db, type LeadStatus } from '@meridian/db'
 import type { DiscoverySummary } from './run'
 
 export type RunRequest = {
@@ -89,6 +89,10 @@ export async function findActiveRun(db: Db, r: RunRequest): Promise<string | nul
  * They stay at zero for searches made before leads were linked to their search.
  */
 const AUDIT = `(select i.id from investigations i where i.business_id = rb.business_id and i.kind = 'website_audit' and i.status = 'completed' order by i.created_at desc limit 1)`
+/** The lead got at least this far at some point, even if it was marked something else later. */
+const reached = (...to: LeadStatus[]) =>
+  `exists (select 1 from lead_events e where e.business_id = rb.business_id and e.to_status in (${to.map((x) => `'${x}'`).join(', ')}))`
+
 const RUN_LEADS = sql.raw(`(
   select json_build_object(
     'total', count(*),
@@ -98,6 +102,9 @@ const RUN_LEADS = sql.raw(`(
       select 1 from contact_points c where c.business_id = rb.business_id and c.stale_at is null
         and (c.type = 'phone' or (c.type = 'email' and coalesce(c.role, 'unknown') not in ('privacy_legal', 'no_reply', 'technical'))))),
     'analysed', count(*) filter (where ${AUDIT} is not null),
+    'contacted', count(*) filter (where ${reached('contacted', 'replied', 'meeting_booked', 'converted')}),
+    'replied', count(*) filter (where ${reached('replied', 'meeting_booked', 'converted')}),
+    'clients', count(*) filter (where ${reached('converted')}),
     'withProblems', count(*) filter (where exists (
       select 1 from findings f where f.investigation_id = ${AUDIT} and f.severity in ('high', 'critical')))
   )
@@ -110,6 +117,9 @@ export type RunLeads = {
   reachable: number
   analysed: number
   withProblems: number
+  contacted: number
+  replied: number
+  clients: number
 }
 
 const RUN_COLUMNS = {

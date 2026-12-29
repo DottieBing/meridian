@@ -29,7 +29,15 @@ export type DiscoveryRunDto = {
   city: string | null
   status: 'queued' | 'running' | 'completed' | 'failed'
   attempts: number
-  summary: { area?: string; fetched?: number; usable?: number; created?: number; errors?: number } | null
+  summary: {
+    area?: string
+    fetched?: number
+    usable?: number
+    created?: number
+    errors?: number
+    /** Missing on searches made when there was only one source. */
+    sources?: { id: string; ok: boolean; found: number; added: number; error?: string; downloadedMb?: number }[]
+  } | null
   error: string | null
   startedAt: string | null
   finishedAt: string | null
@@ -42,10 +50,78 @@ export type DiscoveryRunDto = {
     reachable: number
     analysed: number
     withProblems: number
+    contacted: number
+    replied: number
+    clients: number
   }
 }
 
+export type LeadStage =
+  | 'discovered' | 'contacted' | 'replied' | 'meeting_booked' | 'converted'
+  | 'unresponsive' | 'not_suitable' | 'do_not_contact'
+
+export type LeadEventDto = {
+  id: string
+  fromStatus: string | null
+  toStatus: string | null
+  note: string | null
+  createdAt: string
+}
+
+export type PersonDto = {
+  id: string
+  name: string
+  role: string
+  kind: 'owner' | 'boss' | 'manager'
+  confidence: number
+  /** Clear enough to use the name in an email. */
+  sure: boolean
+  review: 'unreviewed' | 'confirmed' | 'rejected'
+  staleAt: string | null
+  /** A published address that carries this person's name. Never guessed. */
+  email: string | null
+  evidence: { method: string; sourceUrl: string | null; excerpt: string | null; capturedAt: string }
+}
+
+export type PeopleDto = { people: PersonDto[]; greeting: string; greetingFor: string | null }
+
+export type TallyDto = {
+  found: number
+  reachable: number
+  checked: number
+  withProblems: number
+  contacted: number
+  waiting: number
+  replied: number
+  clients: number
+}
+export type RankedDto = TallyDto & { key: string; relative: number; trust: 'none' | 'early' | 'fair' | 'good' }
+export type InsightsDto = {
+  method: string
+  waitDays: number
+  total: TallyDto
+  niches: RankedDto[]
+  countries: RankedDto[]
+  suggestions: {
+    preset: string
+    place: { countryCode: string; city: string | null }
+    why: 'proven' | 'promising' | 'new'
+    niche: TallyDto
+  }[]
+  /** The best niche, when every known place has been searched for it. */
+  needsNewCity: string | null
+}
+
+export type ImportResultDto = {
+  runId: string | null
+  added: number
+  known: number
+  rejected: { line: string; reason: string }[]
+}
+
 export type BusinessFilters = {
+  ownerKnown?: boolean
+  stage?: LeadStage
   runId?: string
   q?: string
   industry?: string
@@ -71,6 +147,7 @@ export type BusinessAuditSummary = {
 }
 
 export type BusinessListItem = {
+  owner: string | null
   id: string
   name: string
   industry: string | null

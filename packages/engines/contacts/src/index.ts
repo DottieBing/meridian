@@ -1,3 +1,5 @@
 export * from './types'
 export * from './scan'
 export * from './investigations'
+export * from './people'
+export * from './people-store'
