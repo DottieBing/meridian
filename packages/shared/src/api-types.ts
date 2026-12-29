@@ -97,6 +97,32 @@ export type OwnerSearchRunDto = {
   } | null
 }
 
+export type PitchStyleId = 'friendly' | 'observational' | 'direct' | 'consultative'
+export type PitchRowDto = {
+  id: string
+  kind: 'email' | 'message'
+  style: PitchStyleId
+  subject: string
+  body: string
+  edited: boolean
+  sentVia: string | null
+  sentTo: string | null
+  sentAt: string | null
+  updatedAt: string
+}
+export type PitchListItem = PitchRowDto & { businessId: string; business: string; leadStatus: string }
+export type PitchDto = {
+  draft: PitchRowDto | null
+  sent: PitchRowDto[]
+  notReady: 'not_checked' | 'could_not_check' | 'nothing_to_say' | null
+  recipients: { via: 'email' | 'phone' | 'instagram' | 'facebook' | 'social'; value: string; label: string }[]
+  signature: string
+  checks: { level: 'ok' | 'warn' | 'stop'; text: string }[]
+  /** What the message rests on, in plain words. */
+  facts: { code: string; text: string }[]
+}
+export type LessonDto = { key: string; sent: number; waiting: number; replied: number; factor: number; text?: string }
+
 export type PeopleDto = { people: PersonDto[]; greeting: string; greetingFor: string | null }
 
 export type TallyDto = {
@@ -122,6 +148,7 @@ export type InsightsDto = {
     why: 'proven' | 'promising' | 'new'
     niche: TallyDto
   }[]
+  pitch: { sent: number; problems: LessonDto[]; styles: LessonDto[] }
   /** The best niche, when every known place has been searched for it. */
   needsNewCity: string | null
 }

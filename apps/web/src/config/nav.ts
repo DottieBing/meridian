@@ -8,10 +8,8 @@ import {
   Database,
   FileText,
   Globe,
-  Inbox,
   LayoutDashboard,
   ListChecks,
-  PenLine,
   ScrollText,
   Search,
   Send,
@@ -71,10 +69,7 @@ export const NAV: NavSection[] = [
   {
     label: 'OUTREACH',
     items: [
-      { label: 'Pitch Intelligence', path: '/pitch', icon: Send, phase: 7, summary: 'Evidence-based outreach composition with quality checks.' },
-      { label: 'Drafts', path: '/drafts', icon: PenLine, phase: 7, summary: 'Generated drafts waiting for review.' },
-      { label: 'Approval Queue', path: '/approvals', icon: ListChecks, phase: 7, summary: 'Nothing is sent without human approval and a suppression check.' },
-      { label: 'Outreach History', path: '/outreach-history', icon: Inbox, phase: 8, summary: 'Sent messages, replies, bounces and outcomes.' },
+      { label: 'Messages', path: '/outreach', icon: Send },
     ],
   },
   {

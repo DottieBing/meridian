@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Radar } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ContactsPanel } from '../components/leads/ContactsPanel'
 import { OverviewPanel } from '../components/leads/OverviewPanel'
 import { ScansPanel } from '../components/leads/ScansPanel'
@@ -10,6 +10,7 @@ import { Tabs, type TabDef } from '../components/ui/Tabs'
 import { isActiveScan, useBusiness, useScans, useStartScan } from '../lib/queries'
 import { AuditPanel } from '../components/leads/AuditPanel'
 import { MobilePanel } from '../components/leads/MobilePanel'
+import { PitchPanel } from '../components/leads/PitchPanel'
 import { OwnerPanel } from '../components/leads/OwnerPanel'
 import { ActivityPanel } from '../components/leads/ActivityPanel'
 import { StageSelect } from '../components/leads/StageSelect'
@@ -22,7 +23,9 @@ export function BusinessDetailPage() {
   const biz = useBusiness(id)
   const scans = useScans(id)
   const startScan = useStartScan(id)
-  const [tab, setTab] = useState('overview')
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') ?? 'overview'
+  const setTab = (t: string) => setParams(t === 'overview' ? {} : { tab: t }, { replace: true })
 
   const scanning = (scans.data ?? []).some(isActiveScan) || startScan.isPending
   const wasScanning = useRef(false)
@@ -33,6 +36,7 @@ export function BusinessDetailPage() {
       void qc.invalidateQueries({ queryKey: ['audit-runs', id] })
       void qc.invalidateQueries({ queryKey: ['audit', id] })
       void qc.invalidateQueries({ queryKey: ['people', id] })
+      void qc.invalidateQueries({ queryKey: ['pitch', id] })
     }
     wasScanning.current = scanning
   }, [scanning, id, qc])
@@ -70,6 +74,7 @@ export function BusinessDetailPage() {
     { id: 'audit', label: 'Website Audit' },
     { id: 'mobile', label: 'Mobile Check' },
     { id: 'opportunities', label: 'Opportunities', phase: 6 },
+    { id: 'pitch', label: 'Write to them' },
     { id: 'activity', label: 'Activity' },
   ]
 
@@ -132,6 +137,7 @@ export function BusinessDetailPage() {
             scanned={(scans.data ?? []).some((s) => s.status === 'completed' && (s.summary?.outcome === 'ok' || s.summary?.outcome === 'no_contacts'))}
           />
         )}
+        {tab === 'pitch' && <PitchPanel businessId={b.id} siteUrl={site?.url} />}
         {tab === 'activity' && <ActivityPanel businessId={b.id} />}
         {tab === 'overview' && <OverviewPanel biz={b} />}
         {tab === 'contacts' && <ContactsPanel contacts={b.contacts} />}

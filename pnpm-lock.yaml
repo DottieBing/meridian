@@ -25,6 +25,9 @@ importers:
       '@meridian/discovery':
         specifier: workspace:*
         version: link:../../packages/engines/discovery
+      '@meridian/pitch':
+        specifier: workspace:*
+        version: link:../../packages/engines/pitch
       '@meridian/queue':
         specifier: workspace:*
         version: link:../../packages/queue
@@ -238,6 +241,28 @@ importers:
       libphonenumber-js:
         specifier: ^1.13.16
         version: 1.13.16
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/engines/pitch:
+    dependencies:
+      '@meridian/contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@meridian/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@meridian/website':
+        specifier: workspace:*
+        version: link:../website
     devDependencies:
       '@types/node':
         specifier: ^26.6.6

@@ -1,9 +1,10 @@
-import type { RankedDto, TallyDto } from '@meridian/shared/api-types'
+import type { LessonDto, RankedDto, TallyDto } from '@meridian/shared/api-types'
 import { Link } from 'react-router'
 import { Suggestions } from '../components/discovery/Suggestions'
 import { PageHeader } from '../components/ui/PageHeader'
 import { industryLabel } from '../lib/industries'
 import { countryName } from '../lib/places'
+import { STYLE_LABELS } from '../lib/pitch'
 import { useInsights, usePresets } from '../lib/queries'
 
 const TRUST: Record<RankedDto['trust'], string> = {
@@ -79,6 +80,33 @@ function Ranking({ title, rows, nameOf }: { title: string; rows: RankedDto[]; na
   )
 }
 
+/** Reply rates drawn to one scale, so the bars can be compared. */
+function Lessons({ title, note, rows, nameOf }: { title: string; note: string; rows: LessonDto[]; nameOf: (r: LessonDto) => string }) {
+  const rate = (r: LessonDto) => (r.sent - r.waiting > 0 ? r.replied / (r.sent - r.waiting) : 0)
+  const top = Math.max(...rows.map(rate), 0.01)
+  return (
+    <section className="mt-10">
+      <h2 className="text-base font-medium">{title}</h2>
+      <p className="mt-0.5 text-sm text-muted">{note}</p>
+      <ul className="mt-2">
+        {rows.slice(0, 10).map((r) => (
+          <li key={r.key} className="border-b border-border py-3 last:border-b-0">
+            <div>{nameOf(r)}</div>
+            <div className="mt-2 h-2 bg-border">
+              <div className="h-full bg-accent" style={{ width: `${(100 * rate(r)) / top}%` }} />
+            </div>
+            <div className="mt-1.5 text-sm text-muted">
+              {r.sent - r.waiting > 0 ? `${r.replied} of ${r.sent - r.waiting} replied` : 'No answers yet'}
+              {r.waiting > 0 && `, ${r.waiting} still waiting`}
+              {r.sent - r.waiting > 0 && r.sent - r.waiting < 10 && '. Too early to trust'}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function WhatWorksPage() {
   const insights = useInsights()
   const presets = usePresets()
@@ -115,6 +143,12 @@ export function WhatWorksPage() {
           <Suggestions />
           <Ranking title="Best kinds of business" rows={d.niches} nameOf={nicheName} />
           {d.countries.length > 1 && <Ranking title="Best countries" rows={d.countries} nameOf={countryName} />}
+          {d.pitch.sent > 0 && (
+            <>
+              <Lessons title="Problems worth mentioning" note="How often people reply when a message mentions this. Better ones are used more." rows={d.pitch.problems} nameOf={(r) => r.text ?? r.key} />
+              <Lessons title="Ways of writing" note="How often each style gets a reply." rows={d.pitch.styles} nameOf={(r) => STYLE_LABELS[r.key as keyof typeof STYLE_LABELS] ?? r.key} />
+            </>
+          )}
           <details className="mt-10 text-sm text-muted">
             <summary className="cursor-pointer hover:text-text">How is this worked out?</summary>
             <p className="mt-2 max-w-2xl">

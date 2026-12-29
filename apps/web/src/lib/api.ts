@@ -12,6 +12,9 @@ import type {
   OwnerSearchStatusDto,
   PeopleDto,
   PersonDto,
+  PitchDto,
+  PitchListItem,
+  PitchStyleId,
   HealthResponse,
   InternalReportDto,
   InvestigationDto,
@@ -250,3 +253,27 @@ export async function removeReportLogo(): Promise<ReportSettingsDto> {
 export async function fetchInternalReport(businessId: string): Promise<InternalReportDto> {
   return (await getJson<{ data: InternalReportDto }>(`/api/v1/businesses/${businessId}/internal-report`)).data
 }
+
+/** Like getJson, but keeps the reason the server gives, because these are written for the operator to read. */
+async function sendJson<T>(url: string, method: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  })
+  if (res.status === 204) return undefined as T
+  const json = (await res.json().catch(() => ({}))) as { data?: T; error?: string }
+  if (!res.ok) throw new Error(res.status === 409 && json.error ? json.error : `Request failed: HTTP ${res.status}`)
+  return json.data as T
+}
+
+const pitchUrl = (businessId: string) => `/api/v1/businesses/${businessId}/pitch`
+export const fetchPitch = async (businessId: string) => (await getJson<{ data: PitchDto }>(pitchUrl(businessId))).data
+export const writePitch = (businessId: string, v: { kind?: 'email' | 'message'; style?: PitchStyleId }) =>
+  sendJson<PitchDto>(pitchUrl(businessId), 'POST', v)
+export const editPitch = (businessId: string, v: { subject: string; body: string }) => sendJson<PitchDto>(pitchUrl(businessId), 'PUT', v)
+export const dropPitch = (businessId: string) => sendJson<undefined>(pitchUrl(businessId), 'DELETE')
+export const markPitchSent = (businessId: string, v: { via: string; to: string }) => sendJson<PitchDto>(`${pitchUrl(businessId)}/sent`, 'POST', v)
+export const saveSignature = (signature: string) => sendJson<{ signature: string }>('/api/v1/pitch-settings', 'PUT', { signature })
+export const writeManyPitches = (runId?: string) => sendJson<{ written: number; skipped: number }>('/api/v1/pitches', 'POST', { limit: 25, ...(runId ? { runId } : {}) })
+export const fetchPitches = (status: 'draft' | 'sent', limit: number, offset: number) =>
+  getJson<Paged<PitchListItem>>(`/api/v1/pitches?status=${status}&limit=${limit}&offset=${offset}`)

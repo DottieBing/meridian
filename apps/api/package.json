@@ -14,6 +14,7 @@
     "@meridian/contacts": "workspace:*",
     "@meridian/db": "workspace:*",
     "@meridian/discovery": "workspace:*",
+    "@meridian/pitch": "workspace:*",
     "@meridian/queue": "workspace:*",
     "@meridian/shared": "workspace:*",
     "@meridian/website": "workspace:*",

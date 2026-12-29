@@ -1,6 +1,6 @@
 import { readSnapshot } from '@meridian/crawl'
 import {
-  and, businesses, businessPeople, desc, eq, evidence, pageSnapshots, sql, websites, type Db, type PersonKind, type SQL,
+  and, businesses, businessPeople, contactPoints, desc, eq, evidence, pageSnapshots, sql, websites, type Db, type PersonKind, type SQL,
 } from '@meridian/db'
 import { SURE, extractPeople, mergePeople, normalizePersonName, type FoundPerson } from './people'
 
@@ -117,3 +117,44 @@ export async function findPeopleInStoredPages(db: Db, log: (m: string) => void):
 export const hasSureOwner = (businessId: SQL) => sql`exists (
   select 1 from business_people p where p.business_id = ${businessId}
     and (p.review = 'confirmed' or (p.review = 'unreviewed' and p.stale_at is null and p.confidence >= ${SURE})))`
+
+const RANK: Record<PersonKind, number> = { owner: 3, boss: 2, manager: 1 }
+
+/** A published address whose name part contains the person's first or last name. Never guessed. */
+function emailOf(name: string, emails: string[]): string | null {
+  const words = normalizePersonName(name).split(' ').filter((w) => w.length > 2)
+  return emails.find((e) => (e.split('@')[0] ?? '').split(/[._-]/).some((part) => words.includes(part))) ?? null
+}
+
+/** Everyone known for a business, the best person to write to first. */
+export async function peopleOf(db: Db, businessId: string) {
+  const [rows, emails] = await Promise.all([
+    db
+      .select({
+        id: businessPeople.id, name: businessPeople.name, role: businessPeople.role, kind: businessPeople.kind,
+        confidence: businessPeople.confidence, review: businessPeople.review, staleAt: businessPeople.staleAt,
+        evidence: {
+          method: evidence.method, sourceUrl: evidence.sourceUrl, excerpt: evidence.excerpt, capturedAt: evidence.capturedAt,
+        },
+      })
+      .from(businessPeople)
+      .innerJoin(evidence, eq(evidence.id, businessPeople.evidenceId))
+      .where(eq(businessPeople.businessId, businessId)),
+    db
+      .select({ value: contactPoints.normalizedValue })
+      .from(contactPoints)
+      .where(and(eq(contactPoints.businessId, businessId), eq(contactPoints.type, 'email'), sql`${contactPoints.staleAt} is null`)),
+  ])
+  return rows
+    .map((r) => ({
+      ...r,
+      sure: r.review === 'confirmed' || (r.review === 'unreviewed' && !r.staleAt && r.confidence >= SURE),
+      email: emailOf(r.name, emails.map((e) => e.value)),
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.review === 'rejected') - Number(b.review === 'rejected') ||
+        Number(b.sure) - Number(a.sure) || RANK[b.kind] - RANK[a.kind] ||
+        Number(b.review === 'confirmed') - Number(a.review === 'confirmed') || b.confidence - a.confidence,
+    )
+}

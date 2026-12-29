@@ -11,8 +11,8 @@ const PHASES = [
   { n: 4, name: 'Website intelligence', status: 'In progress' },
   { n: 5, name: 'Business reporting', status: 'In progress' },
   { n: 6, name: 'Opportunity intelligence', status: 'Planned' },
-  { n: 7, name: 'Pitch intelligence', status: 'Planned' },
-  { n: 8, name: 'CRM and outreach tracking', status: 'Planned' },
+  { n: 7, name: 'Pitch intelligence', status: 'Built' },
+  { n: 8, name: 'CRM and outreach tracking', status: 'In progress' },
   { n: 9, name: 'Owner and competitor intelligence', status: 'Planned' },
   { n: 10, name: 'Scale and advanced analytics', status: 'Planned' },
 ]

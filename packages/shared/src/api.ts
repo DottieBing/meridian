@@ -28,6 +28,16 @@ export const addPersonRequest = z.object({
   role: z.string().trim().min(2).max(80),
   sourceUrl: z.string().trim().url().max(600).regex(/^https?:\/\//i).optional(),
 })
+export const writePitchRequest = z.object({
+  kind: z.enum(['email', 'message']).optional(),
+  style: z.enum(['friendly', 'observational', 'direct', 'consultative']).optional(),
+})
+export const editPitchRequest = z.object({ subject: z.string().max(200), body: z.string().max(5000) })
+export const pitchSentRequest = z.object({ via: z.string().trim().min(1).max(40), to: z.string().trim().min(1).max(600) })
+export const pitchSettingsRequest = z.object({ signature: z.string().max(300) })
+export const bulkPitchRequest = z.object({ limit: z.number().int().min(1).max(100).default(25), runId: z.string().uuid().optional() })
+export const pitchListQuery = z.object({ status: z.enum(['draft', 'sent']).default('draft'), ...paging })
+
 export const bulkOwnerSearchRequest = z.object({
   limit: z.number().int().min(1).max(100).default(25),
   runId: z.string().uuid().optional(),

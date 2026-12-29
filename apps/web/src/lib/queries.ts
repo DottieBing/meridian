@@ -13,6 +13,8 @@ import {
   fetchOwnerSearches,
   fetchOwnerSearchStatus,
   fetchPeople,
+  fetchPitch,
+  fetchPitches,
   fetchPresets,
   fetchScans,
   fetchWorkspaces,
@@ -230,6 +232,19 @@ export function useOwnerSearches(businessId: string) {
     queryKey: ['owner-searches', businessId],
     queryFn: () => fetchOwnerSearches(businessId),
     refetchInterval: (query) => (query.state.data?.some((r) => r.status === 'queued' || r.status === 'running') ? 1500 : false),
+    retry: false,
+  })
+}
+
+export function usePitch(businessId: string) {
+  return useQuery({ queryKey: ['pitch', businessId], queryFn: () => fetchPitch(businessId), retry: false })
+}
+
+export function usePitches(status: 'draft' | 'sent', limit: number, offset: number) {
+  return useQuery({
+    queryKey: ['pitches', status, limit, offset],
+    queryFn: () => fetchPitches(status, limit, offset),
+    placeholderData: keepPreviousData,
     retry: false,
   })
 }

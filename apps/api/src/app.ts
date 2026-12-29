@@ -17,6 +17,7 @@ import { reportRoutes } from './routes/report'
 import { businessReportRoutes } from './routes/business-report'
 import { leadRoutes } from './routes/leads'
 import { peopleRoutes } from './routes/people'
+import { pitchRoutes } from './routes/pitches'
 
 export type AppDeps = {
   config: Config
@@ -57,6 +58,7 @@ export async function buildApp({ config, db, boss, checkDb }: AppDeps) {
   await app.register(businessReportRoutes(db))
   await app.register(leadRoutes(db))
   await app.register(peopleRoutes(db, boss))
+  await app.register(pitchRoutes(db))
 
   return app
 }

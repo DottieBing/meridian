@@ -11,6 +11,7 @@ import { DiscoveryHistoryPage } from './pages/DiscoveryHistoryPage'
 import { Leads } from './pages/Leads'
 import { PlannedPage } from './pages/PlannedPage'
 import { WhatWorksPage } from './pages/WhatWorksPage'
+import { OutreachPage } from './pages/OutreachPage'
 import { ReportSettingsPage } from './pages/ReportSettingsPage'
 import { InternalReportPage } from './pages/InternalReportPage'
 
@@ -30,6 +31,7 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Dashboard />} />
+          <Route path="outreach" element={<OutreachPage />} />
           <Route path="what-works" element={<WhatWorksPage />} />
           <Route path="owners" element={<Navigate to="/leads?owner=1" replace />} />
           <Route path="discover" element={<DiscoverPage />} />
