@@ -5,13 +5,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Badge } from '../components/ui/Badge'
 import { PageHeader } from '../components/ui/PageHeader'
-import { businessExportUrl, startBulkAnalyse } from '../lib/api'
+import { businessExportUrl, startBulkAnalyse, startBulkOwnerSearch } from '../lib/api'
 import { fmtAgo } from '../lib/format'
 import { isStage, STAGES, stageOf } from '../lib/stages'
 import { SEVERE_SIGNALS, signalLabel } from '../lib/signals'
 import { industryLabel } from '../lib/industries'
 import { placeName } from '../lib/places'
-import { useBusinesses, useDiscoveryRun, usePresets, useTechOptions } from '../lib/queries'
+import { useBusinesses, useDiscoveryRun, useOwnerSearchStatus, usePresets, useTechOptions } from '../lib/queries'
 
 const PAGE_SIZE = 25
 const SEVERITIES = ['low', 'medium', 'high', 'critical'] as const
@@ -150,6 +150,9 @@ export function Leads() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['businesses'] }),
   })
 
+  const ownerSearch = useOwnerSearchStatus()
+  const findOwners = useMutation({ mutationFn: () => startBulkOwnerSearch(runId || undefined) })
+
   return (
     <div className="mx-auto max-w-6xl p-6 lg:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -167,6 +170,17 @@ export function Leads() {
           >
             <Sparkles size={14} /> Analyse next 25
           </button>
+          {ownerSearch.data?.provider && (
+            <button
+              type="button"
+              disabled={findOwners.isPending}
+              onClick={() => findOwners.mutate()}
+              title="Searches social media and the web for the owners of the next 25 leads"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:border-line/50 disabled:opacity-50"
+            >
+              <Search size={14} /> Find 25 owners
+            </button>
+          )}
           <a
             href={businessExportUrl(filters)}
             className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent"
@@ -181,6 +195,16 @@ export function Leads() {
           the results.
         </p>
       )}
+      {findOwners.isSuccess && (
+        <p className="mt-2 text-xs text-muted">
+          {findOwners.data.limitReached
+            ? 'This month’s free searches are used up.'
+            : findOwners.data.queued > 0
+              ? `Searching for the owners of ${findOwners.data.queued} lead${findOwners.data.queued === 1 ? '' : 's'}. Refresh in a minute.`
+              : 'Every lead here already has an owner, or was searched in the last 90 days.'}
+        </p>
+      )}
+      {findOwners.isError && <p className="mt-2 text-xs text-danger">Couldn’t start the owner search. Is the API running?</p>}
       {analyse.isError && <p className="mt-2 text-xs text-danger">Couldn’t queue the analysis. Is the API running?</p>}
 
       {runId && (

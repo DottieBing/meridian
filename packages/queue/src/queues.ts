@@ -27,4 +27,9 @@ export async function ensureQueues(boss: Boss): Promise<void> {
     retryDelay: 120,
     expireInSeconds: 300,
   })
+  await boss.createQueue(QUEUES.ownerSearch, {
+    retryLimit: 2,
+    retryDelay: 60,
+    expireInSeconds: 300,
+  })
 }

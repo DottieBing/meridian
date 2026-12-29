@@ -10,6 +10,8 @@ import {
   fetchDiscoveryRuns,
   fetchHealth,
   fetchInsights,
+  fetchOwnerSearches,
+  fetchOwnerSearchStatus,
   fetchPeople,
   fetchPresets,
   fetchScans,
@@ -217,4 +219,17 @@ export function usePeople(businessId: string) {
 
 export function useInsights() {
   return useQuery({ queryKey: ['insights'], queryFn: fetchInsights, retry: false })
+}
+
+export function useOwnerSearchStatus() {
+  return useQuery({ queryKey: ['owner-search-status'], queryFn: fetchOwnerSearchStatus, retry: false })
+}
+
+export function useOwnerSearches(businessId: string) {
+  return useQuery({
+    queryKey: ['owner-searches', businessId],
+    queryFn: () => fetchOwnerSearches(businessId),
+    refetchInterval: (query) => (query.state.data?.some((r) => r.status === 'queued' || r.status === 'running') ? 1500 : false),
+    retry: false,
+  })
 }

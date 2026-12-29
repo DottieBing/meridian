@@ -4,10 +4,19 @@ import { useState, type FormEvent } from 'react'
 import { addPerson, reviewPerson } from '../../lib/api'
 import { usePeople } from '../../lib/queries'
 import { Badge } from '../ui/Badge'
+import { OwnerSearch } from './OwnerSearch'
 import { PitchLine } from './PitchLine'
 
 const FIELD =
   'w-full rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-line/60'
+const MANUAL: [string, string][] = [
+  ['LinkedIn', 'site:linkedin.com'],
+  ['Facebook', 'site:facebook.com'],
+  ['Instagram', 'site:instagram.com'],
+  ['X', 'site:x.com'],
+  ['TikTok', 'site:tiktok.com'],
+  ['Google', ''],
+]
 const SMALL = 'rounded-md border border-border px-2.5 py-1 text-xs hover:border-line/50 disabled:opacity-50'
 
 function useRefresh(businessId: string) {
@@ -59,7 +68,7 @@ function PersonRow({ p, businessId }: { p: PersonDto; businessId: string }) {
           )}
         </div>
       </div>
-      {!byHand && p.evidence.excerpt && <p className="mt-2 text-sm text-muted">Their page says: “{p.evidence.excerpt}”</p>}
+      {!byHand && p.evidence.excerpt && <p className="mt-2 text-sm text-muted">{p.evidence.method === 'owner-search:register' ? 'The company register says' : p.evidence.method.startsWith('owner-search') ? 'The search result says' : 'Their page says'}: “{p.evidence.excerpt}”</p>}
       {p.evidence.sourceUrl && (
         <a
           href={p.evidence.sourceUrl}
@@ -100,7 +109,7 @@ export function OwnerPanel({ businessId, businessName, scanned }: { businessId: 
     e.preventDefault()
     if (name.trim().length > 1 && role.trim().length > 1 && !add.isPending) add.mutate()
   }
-  const search = (site: string) => `https://www.google.com/search?q=${encodeURIComponent(`"${businessName}" (founder OR owner OR CEO) ${site}`)}`
+  const search = (site: string) => `https://www.google.com/search?q=${encodeURIComponent(`"${businessName}" (founder OR owner OR CEO) ${site}`.trim())}`
 
   return (
     <div className="max-w-2xl">
@@ -112,6 +121,7 @@ export function OwnerPanel({ businessId, businessName, scanned }: { businessId: 
             {people.data.greetingFor ? `Write to ${people.data.greetingFor}` : 'We don’t know who owns this yet'}
           </p>
           <PitchLine label="Start your email with" text={people.data.greeting} quoted={false} />
+          <OwnerSearch businessId={businessId} />
           {people.data.people.length > 0 ? (
             <ul className="mt-5 border-t border-border">
               {people.data.people.map((p) => (
@@ -132,17 +142,14 @@ export function OwnerPanel({ businessId, businessName, scanned }: { businessId: 
         <div className="font-medium">Found the owner somewhere else?</div>
         <p className="mt-0.5 text-sm text-muted">
           Look on{' '}
-          <a href={search('site:linkedin.com')} target="_blank" rel="noreferrer noopener" className="text-text underline">
-            LinkedIn
-          </a>
-          ,{' '}
-          <a href={search('site:instagram.com')} target="_blank" rel="noreferrer noopener" className="text-text underline">
-            Instagram
-          </a>{' '}
-          or{' '}
-          <a href={search('')} target="_blank" rel="noreferrer noopener" className="text-text underline">
-            Google
-          </a>
+          {MANUAL.map(([label, site], i) => (
+            <span key={label}>
+              {i > 0 && (i === MANUAL.length - 1 ? ' or ' : ', ')}
+              <a href={search(site)} target="_blank" rel="noreferrer noopener" className="text-text underline">
+                {label}
+              </a>
+            </span>
+          ))}
           , then save the name here.
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">

@@ -36,7 +36,8 @@ export const INVESTIGATION_KINDS = [
   'website_audit',
   'tech_detection',
   'competitor_scan',
-  'browser_audit'
+  'browser_audit',
+  'owner_search',
 ] as const
 export type InvestigationKind = (typeof INVESTIGATION_KINDS)[number]
 

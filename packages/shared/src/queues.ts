@@ -6,6 +6,7 @@ export const QUEUES = {
   contactScan: 'contact-scan',
   websiteAudit: 'website-audit',
   browserAudit: 'browser-audit',
+  ownerSearch: 'owner-search',
 } as const
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES]
@@ -49,3 +50,6 @@ export type WebsiteAuditPayload = z.infer<typeof websiteAuditPayload>
 
 export const browserAuditPayload = z.object({ investigationId: z.string().uuid() })
 export type BrowserAuditPayload = z.infer<typeof browserAuditPayload>
+
+export const ownerSearchPayload = z.object({ investigationId: z.string().uuid() })
+export type OwnerSearchPayload = z.infer<typeof ownerSearchPayload>

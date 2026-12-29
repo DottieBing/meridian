@@ -28,6 +28,11 @@ export const addPersonRequest = z.object({
   role: z.string().trim().min(2).max(80),
   sourceUrl: z.string().trim().url().max(600).regex(/^https?:\/\//i).optional(),
 })
+export const bulkOwnerSearchRequest = z.object({
+  limit: z.number().int().min(1).max(100).default(25),
+  runId: z.string().uuid().optional(),
+})
+
 export const reviewPersonRequest = z.object({ review: z.enum(['unreviewed', 'confirmed', 'rejected']) })
 
 export const importLeadsRequest = z.object({
@@ -62,7 +67,7 @@ export const businessExportQuery = businessListQuery.omit({ limit: true, offset:
 export const contactScanRequest = z.object({ thenAudit: z.boolean().default(false) })
 
 export const investigationListQuery = z.object({
-  kind: z.enum(['contact_scan', 'website_audit', 'tech_detection', 'competitor_scan', 'browser_audit']).optional(),
+  kind: z.enum(['contact_scan', 'website_audit', 'tech_detection', 'competitor_scan', 'browser_audit', 'owner_search']).optional(),
   status: z.enum(['queued', 'running', 'completed', 'failed', 'cancelled']).optional(),
   businessId: z.string().uuid().optional(),
   ...paging,

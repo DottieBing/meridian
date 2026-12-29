@@ -1,8 +1,8 @@
 import { readSnapshot } from '@meridian/crawl'
 import {
-  and, businesses, businessPeople, desc, eq, evidence, pageSnapshots, sql, websites, type Db, type PersonKind,
+  and, businesses, businessPeople, desc, eq, evidence, pageSnapshots, sql, websites, type Db, type PersonKind, type SQL,
 } from '@meridian/db'
-import { extractPeople, mergePeople, normalizePersonName, type FoundPerson } from './people'
+import { SURE, extractPeople, mergePeople, normalizePersonName, type FoundPerson } from './people'
 
 type Page = { url: string; html: string; hash: string }
 
@@ -15,24 +15,26 @@ export async function savePeople(
   const people = mergePeople(pages.flatMap((p) => extractPeople(p.html, p.url, ctx.businessName)))
   await db.transaction(async (tx) => {
     const now = new Date()
-    for (const p of people) await upsert(tx as unknown as Db, ctx, p, hashes.get(p.pageUrl) ?? null, now)
+    for (const p of people) await upsertPerson(tx as unknown as Db, ctx, p, hashes.get(p.pageUrl) ?? null, now)
     // No longer on the website: flagged, not deleted. Anything the operator confirmed or added is left alone.
     await tx.execute(sql`
       update business_people bp set stale_at = ${now.toISOString()}::timestamptz
       from evidence e
       where bp.evidence_id = e.id and e.method like 'people:%' and bp.business_id = ${ctx.businessId}
-        and bp.last_seen_at < ${now.toISOString()}::timestamptz and bp.review = 'unreviewed' and bp.stale_at is null`)
+        and bp.normalized_name <> all(${sql.param(people.map((p) => normalizePersonName(p.name)))}::text[]) and bp.review = 'unreviewed' and bp.stale_at is null`)
   })
   return people.length
 }
 
-async function upsert(
+export async function upsertPerson(
   db: Db, ctx: { workspaceId: string; businessId: string }, p: FoundPerson, hash: string | null, now: Date,
 ): Promise<void> {
   const [ev] = await db
     .insert(evidence)
     .values({
-      workspaceId: ctx.workspaceId, kind: 'page_snapshot', sourceUrl: p.pageUrl, method: `people:${p.source}`,
+      workspaceId: ctx.workspaceId, sourceUrl: p.pageUrl,
+      kind: p.source === 'register' ? 'registry_entry' : p.source === 'search' ? 'directory_listing' : 'page_snapshot',
+      method: p.source === 'register' || p.source === 'search' ? `owner-search:${p.source}` : `people:${p.source}`,
       excerpt: p.context, contentHash: hash,
     })
     .returning({ id: evidence.id })
@@ -46,7 +48,8 @@ async function upsert(
     .onConflictDoUpdate({
       target: [businessPeople.businessId, businessPeople.normalizedName],
       set: { role: p.role, kind: p.kind, confidence: p.confidence, evidenceId: ev.id, lastSeenAt: now, staleAt: null },
-      setWhere: eq(businessPeople.review, 'unreviewed'),
+      // Keep the better proof: a vague new mention must not replace a clear earlier one
+      setWhere: sql`${businessPeople.review} = 'unreviewed' and (excluded.confidence >= ${businessPeople.confidence} or ${businessPeople.staleAt} is not null)`,
     })
 }
 
@@ -109,3 +112,8 @@ export async function findPeopleInStoredPages(db: Db, log: (m: string) => void):
   }
   return { sites: sites.length, withPeople }
 }
+
+/** SQL for "we know a name that is safe to use", the one rule every screen and job shares. */
+export const hasSureOwner = (businessId: SQL) => sql`exists (
+  select 1 from business_people p where p.business_id = ${businessId}
+    and (p.review = 'confirmed' or (p.review = 'unreviewed' and p.stale_at is null and p.confidence >= ${SURE})))`

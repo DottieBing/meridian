@@ -22,3 +22,7 @@ Local-first, open-source stack, no paid APIs required.
 ## Optional settings
 
 - `OVERTURE_MAX_MB` (default 150): the most one search may download from Overture. Raise it in `.env` for big areas.
+- `TAVILY_API_KEY`: finds owners on social media and the web. Free key from app.tavily.com, 1,000 searches a month.
+- `BRAVE_API_KEY`: used instead when there is no Tavily key.
+- `COMPANIES_HOUSE_API_KEY`: free key for directors of UK businesses, from developer.company-information.service.gov.uk.
+- `OWNER_SEARCH_MONTHLY` (default 950): Meridian stops searching for owners at this many searches a month.

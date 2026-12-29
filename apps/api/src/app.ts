@@ -56,7 +56,7 @@ export async function buildApp({ config, db, boss, checkDb }: AppDeps) {
   await app.register(reportRoutes(db))
   await app.register(businessReportRoutes(db))
   await app.register(leadRoutes(db))
-  await app.register(peopleRoutes(db))
+  await app.register(peopleRoutes(db, boss))
 
   return app
 }

@@ -8,6 +8,8 @@ import type {
   InsightsDto,
   LeadEventDto,
   LeadStage,
+  OwnerSearchRunDto,
+  OwnerSearchStatusDto,
   PeopleDto,
   PersonDto,
   HealthResponse,
@@ -119,6 +121,25 @@ export async function updateLead(businessId: string, v: { status?: LeadStage; no
 
 export async function fetchPeople(businessId: string): Promise<PeopleDto> {
   return (await getJson<{ data: PeopleDto }>(`/api/v1/businesses/${businessId}/people`)).data
+}
+
+export async function fetchOwnerSearchStatus(): Promise<OwnerSearchStatusDto> {
+  return (await getJson<{ data: OwnerSearchStatusDto }>('/api/v1/owner-search')).data
+}
+
+export async function fetchOwnerSearches(businessId: string): Promise<OwnerSearchRunDto[]> {
+  const p = new URLSearchParams({ businessId, kind: 'owner_search', limit: '1' })
+  return (await getJson<{ data: OwnerSearchRunDto[] }>(`/api/v1/investigations?${p.toString()}`)).data
+}
+
+export async function startOwnerSearch(businessId: string): Promise<void> {
+  await getJson(`/api/v1/businesses/${businessId}/owner-search`, postJson)
+}
+
+export async function startBulkOwnerSearch(runId?: string): Promise<{ queued: number; limitReached: boolean }> {
+  return (
+    await getJson<{ data: { queued: number; limitReached: boolean } }>('/api/v1/owner-searches', jsonPost({ limit: 25, ...(runId ? { runId } : {}) }))
+  ).data
 }
 
 export async function addPerson(businessId: string, v: { name: string; role: string; sourceUrl?: string }): Promise<void> {

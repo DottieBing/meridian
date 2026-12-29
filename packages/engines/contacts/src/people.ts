@@ -7,7 +7,7 @@ export type FoundPerson = {
   kind: PersonKind
   /** 0-100. At or above SURE the page clearly says so; below it, a person should check first. */
   confidence: number
-  source: 'jsonld' | 'card' | 'sentence'
+  source: 'jsonld' | 'card' | 'sentence' | 'search' | 'register'
   pageUrl: string
   context: string
 }
@@ -45,7 +45,7 @@ const NOT_A_NAME = new Set(
 )
 
 const squash = (s: string) => s.replace(/[\s\u00a0]+/g, ' ').trim()
-const fold = (s: string) =>
+export const fold = (s: string) =>
   s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 export const normalizePersonName = (name: string): string => fold(name.replace(HONORIFIC, ''))
@@ -118,6 +118,29 @@ const SENTENCES: { re: RegExp; role: (m: RegExpMatchArray) => string; names: (m:
   },
 ]
 
+export type Mention = { name: string; role: string; context: string; old: boolean; single: boolean }
+
+/** Sentences that name an owner or boss of this business, e.g. "founded by Ada Obi". Names are not tidied yet. */
+export function namedInText(line: string, businessName: string): Mention[] {
+  const out: Mention[] = []
+  for (const s of SENTENCES) {
+    for (const m of line.matchAll(s.re)) {
+      const at = m.index ?? 0
+      const around = line.slice(Math.max(0, at - 100), at + m[0].length + 100)
+      const near = line.slice(Math.max(0, at - 25), at + m[0].length + 5)
+      if (/\b(late|former|formerly|ex-)\b/i.test(near)) continue
+      // "owner of ...": it has to be this business, or a plain "the company". Anything else is someone else's.
+      const of = /^\s*(?:of|at|behind)\s+([^,.;]{1,60})/u.exec(line.slice(at + m[0].length))?.[1]
+      const ours = fold(businessName).split(' ').filter((w) => w.length > 2)
+      const generic = /^(?:the|this|our)\s+(?:\p{Ll}+\s+)?(?:company|business|brand|hotel|studio|clinic|practice|firm|restaurant|shop|store|school|agency|salon)\b/u
+      if (of && !generic.test(of) && !ours.some((w) => fold(of).includes(w))) continue
+      const old = [...around.matchAll(/\b(1[5-9]\d{2})\b/g)].some((y) => Number(y[1]) < 1980)
+      for (const n of s.names(m)) if (n) out.push({ name: n, role: s.role(m), context: around, old, single: s.single ?? false })
+    }
+  }
+  return out
+}
+
 const PEOPLE_PAGE = /(about|team|our-story|story|who-we-are|founder|leadership|management|meet|staff|directors|partners|attorneys|lawyers|doctors)/i
 const BLOCKS = 'p,div,li,ul,td,th,tr,br,h1,h2,h3,h4,h5,h6,section,article,header,address,dd,dt,figure,figcaption,label'
 const OTHERS_SPEAKING =
@@ -181,21 +204,8 @@ export function extractPeople(html: string, pageUrl: string, businessName: strin
 
   // 2. Sentences
   for (const line of lines($, BLOCKS)) {
-    for (const s of SENTENCES) {
-      for (const m of line.matchAll(s.re)) {
-        const at = m.index ?? 0
-        const around = line.slice(Math.max(0, at - 100), at + m[0].length + 100)
-        const near = line.slice(Math.max(0, at - 25), at + m[0].length + 5)
-        if (/\b(late|former|formerly|ex-)\b/i.test(near)) continue
-        // "owner of ...": it has to be this business, or a plain "the company". Anything else is someone else's.
-        const of = /^\s*(?:of|at|behind)\s+(.{1,60})/u.exec(line.slice(at + m[0].length))?.[1]
-        const ours = fold(businessName).split(' ').filter((w) => w.length > 2)
-        const generic = /^(?:the|this|our)\s+(?:\p{Ll}+\s+)?(?:company|business|brand|hotel|studio|clinic|practice|firm|restaurant|shop|store|school|agency|salon)\b/u
-        if (of && !generic.test(of) && !ours.some((w) => fold(of).includes(w))) continue
-        const old = [...around.matchAll(/\b(1[5-9]\d{2})\b/g)].some((y) => Number(y[1]) < 1980)
-        const confidence = old ? 40 : peoplePage ? 85 : 78
-        for (const n of s.names(m)) if (n) add(n, s.role(m), 'sentence', confidence, around, s.single)
-      }
+    for (const m of namedInText(line, businessName)) {
+      add(m.name, m.role, 'sentence', m.old ? 40 : peoplePage ? 85 : 78, m.context, m.single)
     }
   }
 

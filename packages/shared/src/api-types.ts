@@ -83,6 +83,20 @@ export type PersonDto = {
   evidence: { method: string; sourceUrl: string | null; excerpt: string | null; capturedAt: string }
 }
 
+export type OwnerSearchStatusDto = { provider: 'tavily' | 'brave' | null; ukRegister: boolean; used: number; limit: number }
+
+export type OwnerSearchRunDto = {
+  id: string
+  status: string
+  error: string | null
+  createdAt: string
+  summary: {
+    outcome?: 'found' | 'maybe' | 'nothing' | 'limit' | 'not_set_up' | 'bad_key' | 'quota'
+    places?: ('social' | 'web' | 'uk_register')[]
+    people?: number
+  } | null
+}
+
 export type PeopleDto = { people: PersonDto[]; greeting: string; greetingFor: string | null }
 
 export type TallyDto = {

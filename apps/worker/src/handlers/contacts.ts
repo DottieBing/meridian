@@ -4,6 +4,7 @@ import type { Boss } from '@meridian/queue'
 import { QUEUES, contactScanPayload } from '@meridian/shared'
 import { createWebsiteAudit, failAudit } from '@meridian/website'
 import type { Logger } from '../logger'
+import { searchOwnerIfUnknown } from './owners'
 
 // An audit follows a scan when the site answered (even with a TLS error, which the audit reports on).
 const CHAIN_OUTCOMES = new Set(['ok', 'no_contacts', 'unreachable'])
@@ -53,6 +54,16 @@ export async function registerContacts(boss: Boss, db: Db, log: Logger): Promise
           if (thenAudit && CHAIN_OUTCOMES.has(String(s['outcome']))) {
             await chainAudit(boss, db, investigationId, log).catch((e) =>
               log.error(`could not chain audit: ${e instanceof Error ? e.message : String(e)}`),
+            )
+          }
+          const [scan] = await db
+            .select({ businessId: investigations.businessId })
+            .from(investigations)
+            .where(eq(investigations.id, investigationId))
+            .limit(1)
+          if (scan && s['outcome'] !== 'suppressed') {
+            await searchOwnerIfUnknown(boss, db, scan.businessId).catch((e) =>
+              log.error(`could not start the owner search: ${e instanceof Error ? e.message : String(e)}`),
             )
           }
           return { ok: true, investigationId, outcome: s['outcome'] }
